@@ -172,6 +172,14 @@
             border-radius: 4px;
             font-style: italic;
         }
+        .campo-verificacion {
+            position: absolute;
+            left: -9999px;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            opacity: 0;
+        }
     </style>
 </head>
 <body>
@@ -186,6 +194,12 @@
         <input type="hidden" id="longitud" name="longitud" required>
         <input type="hidden" id="alcaldia" name="alcaldia">
         <input type="hidden" id="colonia" name="colonia">
+        <input type="hidden" name="form_ts" value="{{ form_ts }}">
+
+        <div class="campo-verificacion" aria-hidden="true">
+            <label for="website_url">No llenar este campo:</label>
+            <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off">
+        </div>
 
         <div style="background: #e2e8f0; padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-weight: bold; color: #1D3557;">
             📍 <span id="ubicacion_text">Haz clic en el mapa...</span>

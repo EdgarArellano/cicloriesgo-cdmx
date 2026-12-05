@@ -20,21 +20,112 @@ def get_db_connection():
 def index():
     return render_template('index.html')
 
+from flask import Flask, render_template, request, redirect, url_for, jsonify
+import os
+import sqlite3
+import time
+import hashlib
+
+base_dir = os.path.dirname(os.path.abspath(__file__))
+public_dir = os.path.join(base_dir, 'public')
+
+app = Flask(__name__, 
+            template_folder=os.path.join(public_dir, 'templates'),
+            static_folder=os.path.join(public_dir, 'static'))
+
+DB_PATH = '/home/dh_xgqwz8/cicloriesgo.dreamhosters.com.mx/siniestros.db'
+
+def get_db_connection():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def es_spam_o_limite(ip_cliente, form_ts):
+    # 1. Filtro Honeypot: si el campo trampa tiene texto, es un bot
+    if request.form.get('website_url', '').strip() != '':
+        return True
+
+    # 2. Filtro de velocidad: un humano tarda mas de 3s en marcar el mapa y llenar datos
+    try:
+        transcurrido = time.time() - float(form_ts)
+        if transcurrido < 3.0 or transcurrido > 86400:
+            return True
+    except (ValueError, TypeError):
+        return True
+
+    # 3. Rate Limit en SQLite: maximo 3 reportes cada 10 minutos por IP (hasheada)
+    ip_hash = hashlib.sha256(ip_cliente.encode('utf-8')).hexdigest()
+    ahora = int(time.time())
+    ventana = 600  # 10 minutos
+    max_reportes = 3
+
+    conn = get_db_connection()
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS rate_limits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ip_hash TEXT NOT NULL,
+            timestamp INTEGER NOT NULL
+        )
+    ''')
+    conn.execute('DELETE FROM rate_limits WHERE timestamp < ?', (ahora - ventana,))
+    conteo = conn.execute(
+        'SELECT COUNT(*) FROM rate_limits WHERE ip_hash = ?',
+        (ip_hash,)
+    ).fetchone()[0]
+
+    if conteo >= max_reportes:
+        conn.commit()
+        conn.close()
+        return True
+
+    conn.execute('INSERT INTO rate_limits (ip_hash, timestamp) VALUES (?, ?)', (ip_hash, ahora))
+    conn.commit()
+    conn.close()
+    return False
+
+@app.route('/')
+def index():
+    return render_template('index.html', form_ts=int(time.time()))
+
 @app.route('/reportar', methods=['POST'])
 def reportar():
+    forwarded = request.headers.get('X-Forwarded-For', '')
+    ip_cliente = forwarded.split(',')[0].strip() if forwarded else (request.remote_addr or '0.0.0.0')
+    form_ts = request.form.get('form_ts')
+
+    if es_spam_o_limite(ip_cliente, form_ts):
+        return redirect(url_for('index'))
+
     tipo_siniestro = request.form.get('tipo_siniestro')
-    latitud = request.form.get('latitud')
-    longitud = request.form.get('longitud')
-    alcaldia = request.form.get('alcaldia')
-    colonia = request.form.get('colonia')
-    modelo_bici = request.form.get('modelo_bici')
+    if tipo_siniestro not in ('Robo', 'Intento de robo', 'Accidente'):
+        return redirect(url_for('index'))
+
+    # 4. Validacion geografica (CDMX y Zona Metropolitana)
+    try:
+        latitud = float(request.form.get('latitud'))
+        longitud = float(request.form.get('longitud'))
+        if not (19.0 <= latitud <= 19.8 and -99.5 <= longitud <= -98.7):
+            return redirect(url_for('index'))
+    except (ValueError, TypeError):
+        return redirect(url_for('index'))
+
+    alcaldia = (request.form.get('alcaldia') or '')[:100]
+    colonia = (request.form.get('colonia') or '')[:100]
+    modelo_bici = (request.form.get('modelo_bici') or '').strip()[:100]
+    if not modelo_bici:
+        return redirect(url_for('index'))
+
     fecha_hora = request.form.get('fecha_hora')
-    comentarios = request.form.get('comentarios')
+    fecha_hora = fecha_hora.replace('T', ' ')[:20] if fecha_hora else None
+    comentarios = (request.form.get('comentarios') or '').strip()[:600]
     
     valor_raw = request.form.get('valor')
-    valor = float(valor_raw) if valor_raw and valor_raw.strip() != '' else None
-    
-    fecha_hora = fecha_hora.replace('T', ' ') if fecha_hora else None
+    try:
+        valor = float(valor_raw) if valor_raw and valor_raw.strip() != '' else None
+        if valor is not None and (valor < 0 or valor > 500000):
+            valor = None
+    except ValueError:
+        valor = None
 
     es_robo = tipo_siniestro in ('Robo', 'Intento de robo')
     metodo_robo = request.form.get('metodo_robo') if es_robo else None
