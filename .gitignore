@@ -1,0 +1,6 @@
+*.db
+*.bak
+venv/
+__pycache__/
+public/index.fcgi
+ssh.txt

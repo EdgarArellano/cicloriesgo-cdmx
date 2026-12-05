@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cicloriesgo - Mapa de Prevención</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; color: #1e293b; }
+        #map { height: 420px; width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 20px; }
+        .hidden { display: none; }
+        .form-group { margin-bottom: 15px; }
+        
+        input[type="text"], 
+        input[type="number"],
+        input[type="date"], 
+        input[type="time"], 
+        select,
+        textarea {
+            width: 100%; 
+            padding: 12px 15px; 
+            box-sizing: border-box;
+            border: 1px solid #cbd5e1; 
+            border-radius: 8px; 
+            font-size: 15px;
+            background-color: #f8fafc; 
+            color: #334155;
+            transition: all 0.3s ease; 
+            font-family: inherit;
+        }
+
+        input[type="text"]:focus, 
+        input[type="number"]:focus,
+        input[type="date"]:focus, 
+        input[type="time"]:focus, 
+        select:focus,
+        textarea:focus {
+            border-color: #E63946; 
+            background-color: #ffffff; 
+            outline: none; 
+            box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.15); 
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            padding: 5px;
+            opacity: 0.6;
+            transition: 0.2s;
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator:hover,
+        input[type="time"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+
+        label { 
+            font-weight: 600; 
+            display: block; 
+            margin-bottom: 8px; 
+            color: #1e293b;
+            font-size: 14px;
+        }
+
+        button { 
+            background-color: #E63946; 
+            color: white; 
+            border: none; 
+            padding: 14px 24px; 
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); 
+            transition: all 0.3s ease; 
+            width: 100%; 
+            margin-top: 15px;
+        }
+
+        button:hover { 
+            background-color: #D62828; 
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2); 
+            transform: translateY(-2px); 
+        }
+
+        button:active {
+            transform: translateY(0); 
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .feed-section {
+            margin-top: 40px;
+            padding-top: 25px;
+            border-top: 2px solid #e2e8f0;
+        }
+        .feed-section h2 {
+            color: #1D3557;
+            font-size: 20px;
+            margin-bottom: 15px;
+        }
+        .feed-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 5px solid #1D3557;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+        }
+        .feed-card.tipo-robo { border-left-color: #E63946; }
+        .feed-card.tipo-intento { border-left-color: #F4A261; }
+        .feed-card.tipo-accidente { border-left-color: #0284C7; }
+        .feed-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #475569;
+        }
+        .badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: white;
+            font-size: 12px;
+        }
+        .badge-robo { background-color: #E63946; }
+        .badge-intento { background-color: #D97706; }
+        .badge-accidente { background-color: #0284C7; }
+        .feed-body {
+            margin: 0;
+            font-size: 15px;
+            line-height: 1.5;
+            color: #1e293b;
+        }
+        .feed-meta {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #64748b;
+        }
+        .pin-siniestro {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+        }
+        .pin-robo { background-color: #E63946; }
+        .pin-intento { background-color: #D97706; }
+        .pin-accidente { background-color: #0284C7; }
+        .popup-siniestro {
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.45;
+            color: #1e293b;
+            max-width: 250px;
+        }
+        .popup-siniestro p { margin: 4px 0; }
+        .popup-comentario {
+            margin-top: 6px;
+            padding: 6px 8px;
+            background: #f1f5f9;
+            border-left: 3px solid #64748b;
+            border-radius: 4px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>Cicloriesgo: Reporte de Siniestros</h1>
+    <a href="/estadisticas" style="display: inline-block; background-color: #1D3557; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-bottom: 20px;">📊 Ver Estadísticas</a>
+    <p>Navega en el mapa, haz clic en el lugar exacto del incidente y completa el formulario.</p>
+
+    <div id="map"></div>
+
+    <form action="/reportar" method="POST">
+        <input type="hidden" id="latitud" name="latitud" required>
+        <input type="hidden" id="longitud" name="longitud" required>
+        <input type="hidden" id="alcaldia" name="alcaldia">
+        <input type="hidden" id="colonia" name="colonia">
+
+        <div style="background: #e2e8f0; padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-weight: bold; color: #1D3557;">
+            📍 <span id="ubicacion_text">Haz clic en el mapa...</span>
+        </div>
+
+        <div class="form-group">
+            <label for="tipo_siniestro">Tipo de Incidente:</label>
+            <select id="tipo_siniestro" name="tipo_siniestro" onchange="toggleCampos()" required>
+                <option value="">Selecciona una opción...</option>
+                <option value="Robo">Robo consumado</option>
+                <option value="Intento de robo">Intento de robo (Tentativa)</option>
+                <option value="Accidente">Accidente vial</option>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 2; min-width: 220px;">
+                <label for="modelo_bici">Modelo de Bicicleta:</label>
+                <input type="text" id="modelo_bici" name="modelo_bici" placeholder="Ej. Giant Talon 4, Fixie armada..." required>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+                <label for="valor">Valor comercial / pagado (MXN):</label>
+                <input type="number" id="valor" name="valor" placeholder="Ej. 12000 (Opcional)" min="0" step="100">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Fecha y Hora del Suceso:</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="date" id="fecha_input" required>
+                <input type="time" id="hora_input" required>
+            </div>
+            <input type="hidden" id="fecha_hora" name="fecha_hora">
+        </div>
+
+        <div id="campos_robo" class="hidden">
+            <div class="form-group">
+                <label for="tipo_candado">Tipo de Candado vulnerado:</label>
+                <select id="tipo_candado" name="tipo_candado">
+                    <option value="">Selecciona una opción...</option>
+                    <option value="Candado U de llave">Candado U de llave (U-Lock)</option>
+                    <option value="Candado U de combinación">Candado U de combinación</option>
+                    <option value="Cadena de eslabones (de marca reconocida)">Cadena de eslabones (de marca reconocida)</option>
+                    <option value="Eslabones (de marca hecha para bicis)">Cadena de eslabones (para bicis)</option>
+                    <option value="Eslabones (genérica, no hecha para bicis)">Cadena genérica (ferretería)</option>
+                    <option value="Candado de cable de combinación">Candado de cable / chicote</option>
+                    <option value="Candado electrónico">Candado electrónico / plegable</option>
+                    <option value="Sin candado">Sin candado (Asalto o descuido)</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="metodo_aseguramiento">Método de aseguramiento de la bici:</label>
+                <select id="metodo_aseguramiento" name="metodo_aseguramiento">
+                    <option value="">Selecciona cómo estaba amarrada...</option>
+                    <option value="Solo cuadro">Solo cuadro al poste/biciestacionamiento</option>
+                    <option value="Cuadro y llanta trasera">Cuadro + llanta trasera</option>
+                    <option value="Cuadro y llanta delantera">Cuadro + llanta delantera</option>
+                    <option value="Cuadro y ambas llantas">Cuadro + ambas llantas</option>
+                    <option value="Solo una llanta">Solo una llanta</option>
+                    <option value="No estaba amarrada">No estaba amarrada (Asalto / en movimiento)</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="campos_accidente" class="hidden">
+            <div class="form-group">
+                <label for="tipo_accidente">Tipo de Accidente:</label>
+                <select id="tipo_accidente" name="tipo_accidente">
+                    <option value="Colisión con vehículo">Colisión con vehículo motorizado</option>
+                    <option value="Colisión ciclista-ciclista o peatón">Colisión ciclista-ciclista o peatón</option>
+                    <option value="Caída por bache/infraestructura">Caída por bache / mala infraestructura</option>
+                    <option value="Puertazo">Puertazo</option>
+                    <option value="Atropellamiento">Atropellamiento</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="gravedad">Gravedad del incidente:</label>
+                <select id="gravedad" name="gravedad">
+                    <option value="Leve">Leve (Susto, sin daños)</option>
+                    <option value="Solo daños materiales">Solo daños materiales a la bici</option>
+                    <option value="Lesiones médicas">Lesiones físicas moderadas</option>
+                    <option value="Grave">Grave (Hospitalización)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="comentarios">Comentarios o detalles adicionales (Opcional):</label>
+            <textarea id="comentarios" name="comentarios" rows="3" placeholder="Ej. Cortaron el candado con cizallas frente al metro, o el carril estaba bloqueado por obra..."></textarea>
+        </div>
+
+        <button type="submit">Guardar Reporte en el Mapa</button>
+    </form>
+
+    <section class="feed-section">
+        <h2>💬 Relatos Recientes de la Comunidad</h2>
+        <div id="lista_comentarios">
+            <p style="color: #64748b;">Cargando reportes recientes...</p>
+        </div>
+    </section>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <script>
+        var map = L.map('map').setView([19.432608, -99.133208], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        var marker;
+        map.on('click', function(e) {
+            var lat = e.latlng.lat;
+            var lng = e.latlng.lng;
+
+            if (marker) {
+                marker.setLatLng(e.latlng);
+            } else {
+                marker = L.marker(e.latlng).addTo(map);
+            }
+            
+            document.getElementById('latitud').value = lat;
+            document.getElementById('longitud').value = lng;
+            document.getElementById('ubicacion_text').innerText = "Buscando zona...";
+
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
+                .then(response => response.json())
+                .then(data => {
+                    var address = data.address || {};
+                    var colonia = address.suburb || address.neighbourhood || address.residential || "Desconocida";
+                    var alcaldia = address.borough || address.municipality || address.county || address.city || "Desconocida";
+
+                    document.getElementById('colonia').value = colonia;
+                    document.getElementById('alcaldia').value = alcaldia;
+                    document.getElementById('ubicacion_text').innerText = colonia + ", " + alcaldia;
+                })
+                .catch(error => {
+                    console.error("Error obteniendo ubicación:", error);
+                    document.getElementById('ubicacion_text').innerText = "Ubicación manual activada";
+                });
+        });
+
+        function toggleCampos() {
+            var tipo = document.getElementById('tipo_siniestro').value;
+            var esRobo = (tipo === 'Robo' || tipo === 'Intento de robo');
+            document.getElementById('campos_robo').className = esRobo ? '' : 'hidden';
+            document.getElementById('campos_accidente').className = (tipo === 'Accidente') ? '' : 'hidden';
+        }
+
+        function obtenerIconoSiniestro(tipo) {
+            let clase = 'pin-accidente';
+            if (tipo === 'Robo') clase = 'pin-robo';
+            else if (tipo === 'Intento de robo') clase = 'pin-intento';
+
+            return L.divIcon({
+                className: '',
+                html: `<div class="pin-siniestro ${clase}"></div>`,
+                iconSize: [21, 21],
+                iconAnchor: [10, 10],
+                popupAnchor: [0, -10]
+            });
+        }
+
+        function crearPopupSiniestro(d) {
+            const contenedor = document.createElement('div');
+            contenedor.className = 'popup-siniestro';
+
+            const titulo = document.createElement('div');
+            titulo.style.marginBottom = '6px';
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = d.tipo;
+            if (d.tipo === 'Robo') badge.classList.add('badge-robo');
+            else if (d.tipo === 'Intento de robo') badge.classList.add('badge-intento');
+            else badge.classList.add('badge-accidente');
+            titulo.appendChild(badge);
+            contenedor.appendChild(titulo);
+
+            const agregarLinea = (etiqueta, valor) => {
+                if (!valor) return;
+                const p = document.createElement('p');
+                const strong = document.createElement('strong');
+                strong.textContent = etiqueta + ': ';
+                p.appendChild(strong);
+                p.appendChild(document.createTextNode(valor));
+                contenedor.appendChild(p);
+            };
+
+            const zona = [d.colonia, d.alcaldia].filter(Boolean).join(', ');
+            agregarLinea('📍 Zona', zona);
+            agregarLinea('🕒 Fecha', d.fecha_hora);
+            agregarLinea('🚲 Bici', d.modelo);
+            if (d.valor) agregarLinea('💰 Valor', '$' + Number(d.valor).toLocaleString('es-MX') + ' MXN');
+
+            if (d.tipo === 'Robo' || d.tipo === 'Intento de robo') {
+                agregarLinea('🔒 Candado', d.candado);
+                agregarLinea('🔗 Amarre', d.aseguramiento);
+            } else {
+                agregarLinea('⚠️ Tipo', d.tipo_accidente);
+                agregarLinea('🏥 Gravedad', d.gravedad);
+            }
+
+            if (d.comentarios && d.comentarios.trim() !== '') {
+                const box = document.createElement('div');
+                box.className = 'popup-comentario';
+                box.textContent = `"${d.comentarios}"`;
+                contenedor.appendChild(box);
+            }
+
+            return contenedor;
+        }
+
+        fetch('/api/siniestros')
+            .then(response => response.json())
+            .then(data => {
+                var calorRobos = data
+                    .filter(d => d.tipo === 'Robo' || d.tipo === 'Intento de robo')
+                    .map(d => [d.lat, d.lng, d.tipo === 'Robo' ? 1 : 0.7]);
+                
+                var calorAccidentes = data
+                    .filter(d => d.tipo === 'Accidente')
+                    .map(d => [d.lat, d.lng, 1]);
+
+                var capaRobos = L.heatLayer(calorRobos, {
+                    radius: 25, blur: 15, maxZoom: 15,
+                    gradient: {0.3: '#fca5a5', 0.65: '#ef4444', 1: '#991b1b'}
+                });
+
+                var capaAccidentes = L.heatLayer(calorAccidentes, {
+                    radius: 25, blur: 15, maxZoom: 15,
+                    gradient: {0.3: '#7dd3fc', 0.65: '#0284c7', 1: '#1e3a8a'}
+                });
+
+                var capaPines = L.markerClusterGroup({
+                    chunkedLoading: true,
+                    maxClusterRadius: 50
+                });
+
+                data.forEach(d => {
+                    if (d.lat && d.lng) {
+                        const pin = L.marker([d.lat, d.lng], {
+                            icon: obtenerIconoSiniestro(d.tipo)
+                        });
+                        pin.bindPopup(() => crearPopupSiniestro(d));
+                        capaPines.addLayer(pin);
+                    }
+                });
+
+                capaRobos.addTo(map);
+                capaAccidentes.addTo(map);
+                capaPines.addTo(map);
+
+                var filtros = {
+                    "📍 Pines Detallados (Agrupados)": capaPines,
+                    "🚨 Robos e Intentos (Rojo)": capaRobos,
+                    "⚠️ Accidentes Viales (Azul)": capaAccidentes
+                };
+
+                L.control.layers(null, filtros, { collapsed: false, position: 'topright' }).addTo(map);
+            })
+            .catch(error => console.error("Error cargando los datos:", error));
+
+        document.querySelector('form').addEventListener('submit', function(e) {
+            var fecha = document.getElementById('fecha_input').value;
+            var hora = document.getElementById('hora_input').value;
+            document.getElementById('fecha_hora').value = fecha + ' ' + hora;
+
+            var lat = document.getElementById('latitud').value;
+            if (!lat) {
+                e.preventDefault(); 
+                alert("⚠️ ¡Falta la ubicación! Por favor, haz clic en el mapa para colocar el pin en el lugar del incidente antes de enviar.");
+                window.scrollTo({ top: document.getElementById('map').offsetTop, behavior: 'smooth' });
+            }
+        });
+
+        // 7. CARGAR COMENTARIOS RECIENTES DE LA COMUNIDAD
+        fetch('/api/comentarios_recientes')
+            .then(response => response.json())
+            .then(registros => {
+                const contenedor = document.getElementById('lista_comentarios');
+                contenedor.innerHTML = '';
+
+                if (registros.length === 0) {
+                    const vacio = document.createElement('p');
+                    vacio.style.color = '#64748b';
+                    vacio.textContent = 'Aún no hay reportes con comentarios. ¡Sé el primero en compartir tu experiencia!';
+                    contenedor.appendChild(vacio);
+                    return;
+                }
+
+                registros.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'feed-card';
+
+                    const badge = document.createElement('span');
+                    badge.className = 'badge';
+                    badge.textContent = item.tipo;
+
+                    if (item.tipo === 'Robo') {
+                        card.classList.add('tipo-robo');
+                        badge.classList.add('badge-robo');
+                    } else if (item.tipo === 'Intento de robo') {
+                        card.classList.add('tipo-intento');
+                        badge.classList.add('badge-intento');
+                    } else {
+                        card.classList.add('tipo-accidente');
+                        badge.classList.add('badge-accidente');
+                    }
+
+                    const header = document.createElement('div');
+                    header.className = 'feed-header';
+
+                    const zona = document.createElement('strong');
+                    zona.textContent = `📍 ${item.colonia}, ${item.alcaldia}`;
+
+                    header.appendChild(zona);
+                    header.appendChild(badge);
+
+                    const body = document.createElement('p');
+                    body.className = 'feed-body';
+                    body.textContent = item.comentarios;
+
+                    const meta = document.createElement('div');
+                    meta.className = 'feed-meta';
+                    meta.textContent = `🚲 ${item.modelo}  •  🕒 ${item.fecha_hora || 'Fecha no especificada'}`;
+
+                    card.appendChild(header);
+                    card.appendChild(body);
+                    card.appendChild(meta);
+                    contenedor.appendChild(card);
+                });
+            })
+            .catch(error => {
+                console.error('Error cargando comentarios:', error);
+                document.getElementById('lista_comentarios').textContent = 'No se pudieron cargar los relatos recientes.';
+            });
+    </script>
+
+    
+</body>
+</html>
