@@ -184,69 +184,99 @@ def estadisticas():
 
 @app.route('/api/estadisticas_datos')
 def api_estadisticas_datos():
+    alcaldia_filtro = request.args.get('alcaldia', '').strip()
+    tipo_filtro = request.args.get('tipo', '').strip()
+
+    condiciones = []
+    params = []
+
+    if alcaldia_filtro:
+        condiciones.append('alcaldia = ?')
+        params.append(alcaldia_filtro)
+    if tipo_filtro:
+        condiciones.append('tipo_siniestro = ?')
+        params.append(tipo_filtro)
+
+    def construir_where(extra=None):
+        todas = list(condiciones)
+        if extra:
+            todas.extend(extra)
+        return ('WHERE ' + ' AND '.join(todas)) if todas else ''
+
     conn = get_db_connection()
-    
-    # 1. Proporción por tipo de incidente
-    tipos = conn.execute('''
-        SELECT tipo_siniestro, COUNT(*) as total 
-        FROM siniestros_bici 
-        GROUP BY tipo_siniestro
-    ''').fetchall()
-    
-    # 2. Candados más vulnerados (Robos e intentos)
-    candados = conn.execute('''
-        SELECT tipo_candado, COUNT(*) as total 
-        FROM siniestros_bici 
-        WHERE tipo_siniestro IN ('Robo', 'Intento de robo') 
-          AND tipo_candado IS NOT NULL AND tipo_candado != '' 
-        GROUP BY tipo_candado
-    ''').fetchall()
 
-    # 3. Método de aseguramiento
-    aseguramiento = conn.execute('''
-        SELECT metodo_aseguramiento, COUNT(*) as total 
-        FROM siniestros_bici 
-        WHERE tipo_siniestro IN ('Robo', 'Intento de robo') 
-          AND metodo_aseguramiento IS NOT NULL AND metodo_aseguramiento != '' 
-        GROUP BY metodo_aseguramiento
-    ''').fetchall()
-
-    # 4. Top 8 Alcaldías con más reportes
-    alcaldias = conn.execute('''
-        SELECT alcaldia, COUNT(*) as total 
+    # Lista completa de alcaldías para poblar el selector
+    lista_alcaldias = conn.execute('''
+        SELECT DISTINCT alcaldia 
         FROM siniestros_bici 
         WHERE alcaldia IS NOT NULL AND alcaldia != '' AND alcaldia != 'Desconocida'
+        ORDER BY alcaldia ASC
+    ''').fetchall()
+    
+    # 1. Proporción por tipo de incidente
+    tipos = conn.execute(f'''
+        SELECT tipo_siniestro, COUNT(*) as total 
+        FROM siniestros_bici 
+        {construir_where()}
+        GROUP BY tipo_siniestro
+    ''', params).fetchall()
+    
+    # 2. Candados más vulnerados (Robos e intentos)
+    candados = conn.execute(f'''
+        SELECT tipo_candado, COUNT(*) as total 
+        FROM siniestros_bici 
+        {construir_where(["tipo_siniestro IN ('Robo', 'Intento de robo')", "tipo_candado IS NOT NULL", "tipo_candado != ''"])}
+        GROUP BY tipo_candado
+    ''', params).fetchall()
+
+    # 3. Método de aseguramiento
+    aseguramiento = conn.execute(f'''
+        SELECT metodo_aseguramiento, COUNT(*) as total 
+        FROM siniestros_bici 
+        {construir_where(["tipo_siniestro IN ('Robo', 'Intento de robo')", "metodo_aseguramiento IS NOT NULL", "metodo_aseguramiento != ''"])}
+        GROUP BY metodo_aseguramiento
+    ''', params).fetchall()
+
+    # 4. Top 8 Alcaldías con más reportes
+    alcaldias = conn.execute(f'''
+        SELECT alcaldia, COUNT(*) as total 
+        FROM siniestros_bici 
+        {construir_where(["alcaldia IS NOT NULL", "alcaldia != ''", "alcaldia != 'Desconocida'"])}
         GROUP BY alcaldia 
         ORDER BY total DESC 
         LIMIT 8
-    ''').fetchall()
+    ''', params).fetchall()
     
     # 5. Siniestros por Hora
-    horas = conn.execute('''
+    horas = conn.execute(f'''
         SELECT strftime('%H', fecha_hora) as hora, COUNT(*) as total 
         FROM siniestros_bici 
-        WHERE fecha_hora IS NOT NULL 
+        {construir_where(["fecha_hora IS NOT NULL"])}
         GROUP BY hora 
         ORDER BY hora
-    ''').fetchall()
+    ''', params).fetchall()
 
-    # 6. KPIs Económicos
-    kpis = conn.execute('''
+    # 6. KPIs Económicos y Conteo
+    kpis = conn.execute(f'''
         SELECT 
+            COUNT(*) as total_reportes,
             SUM(CASE WHEN tipo_siniestro = 'Robo' THEN valor ELSE 0 END) as perdida_total,
             AVG(valor) as costo_promedio
         FROM siniestros_bici
-    ''').fetchone()
+        {construir_where()}
+    ''', params).fetchone()
     
     conn.close()
 
     return jsonify({
+        'alcaldias_disponibles': [row['alcaldia'] for row in lista_alcaldias],
         'tipos': [{'label': row['tipo_siniestro'], 'value': row['total']} for row in tipos],
         'candados': [{'label': row['tipo_candado'], 'value': row['total']} for row in candados],
         'aseguramiento': [{'label': row['metodo_aseguramiento'], 'value': row['total']} for row in aseguramiento],
         'alcaldias': [{'label': row['alcaldia'], 'value': row['total']} for row in alcaldias],
         'horas': [{'label': f"{row['hora']}:00", 'value': row['total']} for row in horas if row['hora']],
         'kpis': {
+            'total_reportes': kpis['total_reportes'] or 0,
             'perdida_total': round(kpis['perdida_total'], 2) if kpis['perdida_total'] else 0,
             'costo_promedio': round(kpis['costo_promedio'], 2) if kpis['costo_promedio'] else 0
         }
