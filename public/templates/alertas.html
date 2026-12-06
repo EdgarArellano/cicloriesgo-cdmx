@@ -187,6 +187,13 @@
             estado.textContent = 'Abriendo Telegram... Presiona "Iniciar" en el bot para guardar tu alerta.';
             window.open(urlBot, '_blank');
         }
+
+        const paramsUrl = new URLSearchParams(window.location.search);
+        const latParam = parseFloat(paramsUrl.get('lat'));
+        const lngParam = parseFloat(paramsUrl.get('lng'));
+        if (!isNaN(latParam) && !isNaN(lngParam)) {
+            fijarGeocerca(latParam, lngParam);
+        }
     </script>
 </body>
 </html>
