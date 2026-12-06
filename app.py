@@ -1,30 +1,14 @@
 from flask import Flask, render_template, request, redirect, url_for, jsonify
 import os
 import sqlite3
-
-base_dir = os.path.dirname(os.path.abspath(__file__))
-public_dir = os.path.join(base_dir, 'public')
-
-app = Flask(__name__, 
-            template_folder=os.path.join(public_dir, 'templates'),
-            static_folder=os.path.join(public_dir, 'static'))
-
-DB_PATH = '/home/dh_xgqwz8/cicloriesgo.dreamhosters.com.mx/siniestros.db'
-
-def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-@app.route('/')
-def index():
-    return render_template('index.html')
-
-from flask import Flask, render_template, request, redirect, url_for, jsonify
-import os
-import sqlite3
 import time
 import hashlib
+import math
+import json
+import html
+import urllib.request
+
+TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
 public_dir = os.path.join(base_dir, 'public')
@@ -41,11 +25,9 @@ def get_db_connection():
     return conn
 
 def es_spam_o_limite(ip_cliente, form_ts):
-    # 1. Filtro Honeypot: si el campo trampa tiene texto, es un bot
     if request.form.get('website_url', '').strip() != '':
         return True
 
-    # 2. Filtro de velocidad: un humano tarda mas de 3s en marcar el mapa y llenar datos
     try:
         transcurrido = time.time() - float(form_ts)
         if transcurrido < 3.0 or transcurrido > 86400:
@@ -53,10 +35,9 @@ def es_spam_o_limite(ip_cliente, form_ts):
     except (ValueError, TypeError):
         return True
 
-    # 3. Rate Limit en SQLite: maximo 3 reportes cada 10 minutos por IP (hasheada)
     ip_hash = hashlib.sha256(ip_cliente.encode('utf-8')).hexdigest()
     ahora = int(time.time())
-    ventana = 600  # 10 minutos
+    ventana = 600
     max_reportes = 3
 
     conn = get_db_connection()
@@ -100,7 +81,6 @@ def reportar():
     if tipo_siniestro not in ('Robo', 'Intento de robo', 'Accidente'):
         return redirect(url_for('index'))
 
-    # 4. Validacion geografica (CDMX y Zona Metropolitana)
     try:
         latitud = float(request.form.get('latitud'))
         longitud = float(request.form.get('longitud'))
@@ -148,6 +128,16 @@ def reportar():
     conn.commit() 
     conn.close()
 
+    notificar_geocercas_telegram(
+        tipo_siniestro=tipo_siniestro,
+        lat=latitud,
+        lng=longitud,
+        alcaldia=alcaldia,
+        colonia=colonia,
+        modelo_bici=modelo_bici,
+        comentarios=comentarios
+    )
+
     return redirect(url_for('index'))
 
 @app.route('/api/siniestros')
@@ -178,6 +168,10 @@ def api_siniestros():
     } for row in siniestros]
     return jsonify(data)
 
+@app.route('/alertas')
+def alertas():
+    return render_template('alertas.html')
+
 @app.route('/estadisticas')
 def estadisticas():
     return render_template('estadisticas.html')
@@ -205,7 +199,6 @@ def api_estadisticas_datos():
 
     conn = get_db_connection()
 
-    # Lista completa de alcaldías para poblar el selector
     lista_alcaldias = conn.execute('''
         SELECT DISTINCT alcaldia 
         FROM siniestros_bici 
@@ -213,7 +206,6 @@ def api_estadisticas_datos():
         ORDER BY alcaldia ASC
     ''').fetchall()
     
-    # 1. Proporción por tipo de incidente
     tipos = conn.execute(f'''
         SELECT tipo_siniestro, COUNT(*) as total 
         FROM siniestros_bici 
@@ -221,7 +213,6 @@ def api_estadisticas_datos():
         GROUP BY tipo_siniestro
     ''', params).fetchall()
     
-    # 2. Candados más vulnerados (Robos e intentos)
     candados = conn.execute(f'''
         SELECT tipo_candado, COUNT(*) as total 
         FROM siniestros_bici 
@@ -229,7 +220,6 @@ def api_estadisticas_datos():
         GROUP BY tipo_candado
     ''', params).fetchall()
 
-    # 3. Método de aseguramiento
     aseguramiento = conn.execute(f'''
         SELECT metodo_aseguramiento, COUNT(*) as total 
         FROM siniestros_bici 
@@ -237,7 +227,6 @@ def api_estadisticas_datos():
         GROUP BY metodo_aseguramiento
     ''', params).fetchall()
 
-    # 4. Top 8 Alcaldías con más reportes
     alcaldias = conn.execute(f'''
         SELECT alcaldia, COUNT(*) as total 
         FROM siniestros_bici 
@@ -247,7 +236,6 @@ def api_estadisticas_datos():
         LIMIT 8
     ''', params).fetchall()
     
-    # 5. Siniestros por Hora
     horas = conn.execute(f'''
         SELECT strftime('%H', fecha_hora) as hora, COUNT(*) as total 
         FROM siniestros_bici 
@@ -256,7 +244,6 @@ def api_estadisticas_datos():
         ORDER BY hora
     ''', params).fetchall()
 
-    # 6. KPIs Económicos y Conteo
     kpis = conn.execute(f'''
         SELECT 
             COUNT(*) as total_reportes,
@@ -305,6 +292,293 @@ def api_comentarios_recientes():
         }
         for row in registros
     ])
+
+# --- MÓDULO DE GEOCERCAS Y BOT DE TELEGRAM (HAVERSINE) ---
+
+def distancia_haversine(lat1, lon1, lat2, lon2):
+    radio_tierra_km = 6371.0
+    phi1, phi2 = math.radians(float(lat1)), math.radians(float(lat2))
+    dphi = math.radians(float(lat2) - float(lat1))
+    dlambda = math.radians(float(lon2) - float(lon1))
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return 2 * radio_tierra_km * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+def inicializar_tabla_telegram(conn):
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS suscripciones_telegram (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chat_id TEXT NOT NULL,
+            etiqueta TEXT,
+            latitud REAL NOT NULL,
+            longitud REAL NOT NULL,
+            radio_km REAL DEFAULT 1.0,
+            fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+def enviar_mensaje_telegram(chat_id, texto_html):
+    if not TELEGRAM_BOT_TOKEN or 'PEGA_AQUI' in TELEGRAM_BOT_TOKEN:
+        return
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = json.dumps({
+        'chat_id': str(chat_id),
+        'text': texto_html,
+        'parse_mode': 'HTML',
+        'disable_web_page_preview': True
+    }).encode('utf-8')
+    req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'})
+    try:
+        urllib.request.urlopen(req, timeout=4)
+    except Exception:
+        pass
+
+def notificar_geocercas_telegram(tipo_siniestro, lat, lng, alcaldia, colonia, modelo_bici, comentarios):
+    if not TELEGRAM_BOT_TOKEN or 'PEGA_AQUI' in TELEGRAM_BOT_TOKEN:
+        return
+    conn = get_db_connection()
+    inicializar_tabla_telegram(conn)
+    suscripciones = conn.execute('SELECT chat_id, etiqueta, latitud, longitud, radio_km FROM suscripciones_telegram').fetchall()
+    conn.close()
+
+    chats_notificados = set()
+    for sub in suscripciones:
+        chat_id = sub['chat_id']
+        if chat_id in chats_notificados:
+            continue
+        dist = distancia_haversine(lat, lng, sub['latitud'], sub['longitud'])
+        radio = sub['radio_km'] or 1.0
+        if dist <= radio:
+            zona_txt = html.escape(f"{colonia}, {alcaldia}".strip(', '))
+            etiqueta_txt = html.escape(sub['etiqueta'] or 'Tu zona guardada')
+            tipo_txt = html.escape(tipo_siniestro)
+            bici_txt = html.escape(modelo_bici)
+            extra_com = f"\n💬 <i>\"{html.escape(comentarios)}\"</i>" if comentarios else ""
+
+            mensaje = (
+                f"🚨 <b>Alerta Cicloriesgo (a {dist:.2f} km de {etiqueta_txt})</b>\n\n"
+                f"• <b>Incidente:</b> {tipo_txt}\n"
+                f"• <b>Zona:</b> {zona_txt}\n"
+                f"• <b>Bici:</b> {bici_txt}"
+                f"{extra_com}\n\n"
+                f"🗺️ <a href=\"http://cicloriesgo.dreamhosters.com/\">Ver en el mapa</a>"
+            )
+            enviar_mensaje_telegram(chat_id, mensaje)
+            chats_notificados.add(chat_id)
+
+@app.route('/api/suscribir_telegram', methods=['POST'])
+def api_suscribir_telegram():
+    datos = request.get_json(silent=True) or {}
+    chat_id = str(datos.get('chat_id', '')).strip()
+    etiqueta = str(datos.get('etiqueta', 'Ruta habitual')).strip()[:60]
+
+    if not chat_id.lstrip('-').isdigit() or len(chat_id) > 20:
+        return jsonify({'ok': False, 'error': 'El Chat ID debe ser numérico (pídelo enviando /start al bot).'}), 400
+
+    try:
+        lat = float(datos.get('latitud'))
+        lng = float(datos.get('longitud'))
+        if not (19.0 <= lat <= 19.8 and -99.5 <= lng <= -98.7):
+            return jsonify({'ok': False, 'error': 'Selecciona un punto válido dentro de la CDMX.'}), 400
+    except (ValueError, TypeError):
+        return jsonify({'ok': False, 'error': 'Haz clic primero en el mapa para fijar el centro de tu geocerca.'}), 400
+
+    conn = get_db_connection()
+    inicializar_tabla_telegram(conn)
+    total_usuario = conn.execute('SELECT COUNT(*) FROM suscripciones_telegram WHERE chat_id = ?', (chat_id,)).fetchone()[0]
+    if total_usuario >= 5:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'Límite alcanzado: máximo 5 geocercas activas por usuario.'}), 400
+
+    conn.execute(
+        'INSERT INTO suscripciones_telegram (chat_id, etiqueta, latitud, longitud, radio_km) VALUES (?, ?, ?, ?, 1.0)',
+        (chat_id, etiqueta or 'Zona habitual', lat, lng)
+    )
+    conn.commit()
+    conn.close()
+
+    enviar_mensaje_telegram(
+        chat_id,
+        f"✅ <b>Suscripción activada</b>\nRecibirás alertas cuando ocurra un siniestro a menos de <b>1 km</b> de <b>{html.escape(etiqueta or 'tu zona')}</b>."
+    )
+    return jsonify({'ok': True})
+
+@app.route('/telegram/webhook', methods=['POST'])
+def telegram_webhook():
+    update = request.get_json(silent=True) or {}
+    mensaje = update.get('message') or {}
+    chat = mensaje.get('chat') or {}
+    chat_id = chat.get('id')
+    if not chat_id:
+        return jsonify({'ok': True})
+
+    texto = (mensaje.get('text') or '').strip()
+    ubicacion = mensaje.get('location')
+
+    if texto.startswith('/start '):
+        payload = texto.split(' ', 1)[1].strip()
+        if '_' in payload:
+            try:
+                lat_str, lng_str = payload.split('_', 1)
+                lat = int(lat_str) / 100000.0
+                lng = int(lng_str) / 100000.0
+
+                if 19.0 <= lat <= 19.8 and -99.5 <= lng <= -98.7:
+                    conn = get_db_connection()
+                    inicializar_tabla_telegram(conn)
+                    total = conn.execute(
+                        'SELECT COUNT(*) FROM suscripciones_telegram WHERE chat_id = ?',
+                        (str(chat_id),)
+                    ).fetchone()[0]
+
+                    if total >= 5:
+                        conn.close()
+                        enviar_mensaje_telegram(chat_id, "⚠️ Ya tienes el máximo de <b>5 geocercas</b> activas. Envía /cancelar para reiniciarlas.")
+                    else:
+                        etiqueta = f"Zona #{total + 1} (desde mapa)"
+                        conn.execute(
+                            'INSERT INTO suscripciones_telegram (chat_id, etiqueta, latitud, longitud, radio_km) VALUES (?, ?, ?, ?, 1.0)',
+                            (str(chat_id), etiqueta, lat, lng)
+                        )
+                        conn.commit()
+                        conn.close()
+                        enviar_mensaje_telegram(
+                            chat_id,
+                            f"✅ <b>¡Alerta activada!</b>\n"
+                            f"Vigilaré un radio de <b>1 km</b> alrededor del punto que marcaste.\n\n"
+                            f"• Envía /mis_alertas para ver tus zonas.\n"
+                            f"• Envía /cancelar para desactivarlas."
+                        )
+                    return jsonify({'ok': True})
+            except ValueError:
+                pass
+
+    if ubicacion:
+        lat = float(ubicacion['latitude'])
+        lng = float(ubicacion['longitude'])
+        conn = get_db_connection()
+        inicializar_tabla_telegram(conn)
+        conn.execute(
+            'INSERT INTO suscripciones_telegram (chat_id, etiqueta, latitud, longitud, radio_km) VALUES (?, ?, ?, ?, 1.0)',
+            (str(chat_id), 'Pin enviado por Telegram', lat, lng)
+        )
+        conn.commit()
+        conn.close()
+        enviar_mensaje_telegram(chat_id, "📍 <b>Geocerca de 1 km activada</b> en la ubicación que enviaste.")
+    elif texto.startswith('/mis_alertas'):
+        conn = get_db_connection()
+        inicializar_tabla_telegram(conn)
+        zonas = conn.execute(
+            'SELECT etiqueta, latitud, longitud FROM suscripciones_telegram WHERE chat_id = ?',
+            (str(chat_id),)
+        ).fetchall()
+        conn.close()
+        if not zonas:
+            enviar_mensaje_telegram(chat_id, "No tienes geocercas activas. Marca un punto en la web o envíame tu ubicación 📍.")
+        else:
+            listado = "\n".join([f"• <b>{html.escape(z['etiqueta'])}</b> ({z['latitud']:.4f}, {z['longitud']:.4f})" for z in zonas])
+            enviar_mensaje_telegram(chat_id, f"🛡️ <b>Tus geocercas activas (1 km):</b>\n\n{listado}\n\nEnvía /cancelar para borrarlas.")
+    elif texto.startswith('/cancelar'):
+        conn = get_db_connection()
+        inicializar_tabla_telegram(conn)
+        conn.execute('DELETE FROM suscripciones_telegram WHERE chat_id = ?', (str(chat_id),))
+        conn.commit()
+        conn.close()
+        enviar_mensaje_telegram(chat_id, "🔕 Tus suscripciones de alerta han sido eliminadas.")
+    else:
+        enviar_mensaje_telegram(
+            chat_id,
+            f"🚲 <b>Bienvenido a Cicloriesgo Alertas</b>\n\n"
+            f"• Elige tu zona en <a href=\"http://cicloriesgo.dreamhosters.com/alertas\">cicloriesgo.dreamhosters.com.mx/alertas</a>.\n"
+            f"• O envíame directamente tu <b>Ubicación 📍</b> aquí mismo.\n\n"
+            f"Comandos: /mis_alertas • /cancelar"
+        )
+    return jsonify({'ok': True})
+
+
+# --- MÓDULO DE ÍNDICE DE RIESGO POR ZONA (SCORE 1-10) ---
+
+def calcular_peso_incidente(tipo, gravedad):
+    if tipo == 'Robo':
+        return 3.0
+    if tipo == 'Intento de robo':
+        return 1.5
+    base = 1.5
+    if gravedad == 'Grave':
+        return base + 2.5
+    if gravedad == 'Lesiones médicas':
+        return base + 1.5
+    if gravedad == 'Solo daños materiales':
+        return base + 0.5
+    return base
+
+def clasificar_score(puntos, referencia_max):
+    score = 1.0 + 9.0 * (math.log1p(puntos) / math.log1p(referencia_max))
+    score = round(min(10.0, max(1.0, score)), 1)
+    if score >= 8.5:
+        nivel, color = 'Crítico', '#E63946'
+    elif score >= 7.0:
+        nivel, color = 'Alto', '#E76F51'
+    elif score >= 4.0:
+        nivel, color = 'Moderado', '#D97706'
+    else:
+        nivel, color = 'Bajo', '#2A9D8F'
+    return score, nivel, color
+
+@app.route('/api/indice_riesgo')
+def api_indice_riesgo():
+    conn = get_db_connection()
+    filas = conn.execute('''
+        SELECT alcaldia, colonia, tipo_siniestro, gravedad
+        FROM siniestros_bici
+        WHERE alcaldia IS NOT NULL AND alcaldia != '' AND alcaldia != 'Desconocida'
+    ''').fetchall()
+    conn.close()
+
+    acum_alcaldia = {}
+    acum_colonia = {}
+
+    for r in filas:
+        alc = r['alcaldia'].strip()
+        col = (r['colonia'] or '').strip()
+        peso = calcular_peso_incidente(r['tipo_siniestro'], r['gravedad'])
+
+        if alc not in acum_alcaldia:
+            acum_alcaldia[alc] = {'zona': alc, 'puntos': 0.0, 'reportes': 0, 'robos': 0, 'accidentes': 0}
+        acum_alcaldia[alc]['puntos'] += peso
+        acum_alcaldia[alc]['reportes'] += 1
+        if r['tipo_siniestro'] == 'Robo':
+            acum_alcaldia[alc]['robos'] += 1
+        elif r['tipo_siniestro'] == 'Accidente':
+            acum_alcaldia[alc]['accidentes'] += 1
+
+        if col and col != 'Desconocida':
+            clave_col = f"{col}, {alc}"
+            if clave_col not in acum_colonia:
+                acum_colonia[clave_col] = {'zona': clave_col, 'colonia': col, 'alcaldia': alc, 'puntos': 0.0, 'reportes': 0, 'robos': 0, 'accidentes': 0}
+            acum_colonia[clave_col]['puntos'] += peso
+            acum_colonia[clave_col]['reportes'] += 1
+            if r['tipo_siniestro'] == 'Robo':
+                acum_colonia[clave_col]['robos'] += 1
+            elif r['tipo_siniestro'] == 'Accidente':
+                acum_colonia[clave_col]['accidentes'] += 1
+
+    max_alc = max([v['puntos'] for v in acum_alcaldia.values()] + [35.0])
+    max_col = max([v['puntos'] for v in acum_colonia.values()] + [15.0])
+
+    ranking_alcaldias = []
+    for item in sorted(acum_alcaldia.values(), key=lambda x: x['puntos'], reverse=True):
+        score, nivel, color = clasificar_score(item['puntos'], max_alc)
+        ranking_alcaldias.append({**item, 'score': score, 'nivel': nivel, 'color': color})
+
+    ranking_colonias = []
+    for item in sorted(acum_colonia.values(), key=lambda x: x['puntos'], reverse=True):
+        score, nivel, color = clasificar_score(item['puntos'], max_col)
+        ranking_colonias.append({**item, 'score': score, 'nivel': nivel, 'color': color})
+
+    return jsonify({
+        'alcaldias': ranking_alcaldias,
+        'colonias': ranking_colonias[:15]
+    })
 
 if __name__ == '__main__':
     app.run()

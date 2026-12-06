@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alertas por Zona - Cicloriesgo</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f8fafc; color: #1e293b; }
+        h1 { color: #1D3557; margin-bottom: 10px; }
+        .nav-top { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+        .btn-nav { display: inline-block; background-color: #334155; color: white; padding: 10px 18px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; }
+        .btn-nav:hover { background-color: #1e293b; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 10px; }
+        .search-box input { flex: 1; padding: 12px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; background-color: #f8fafc; }
+        .search-box input:focus { border-color: #0284C7; background-color: #ffffff; outline: none; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15); }
+        .btn-buscar { background-color: #1D3557; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .btn-buscar:hover { background-color: #0f172a; }
+        .resultados-lista { list-style: none; padding: 0; margin: 0 0 15px 0; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; display: none; }
+        .resultados-lista li { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; cursor: pointer; font-size: 14px; background: #ffffff; }
+        .resultados-lista li:last-child { border-bottom: none; }
+        .resultados-lista li:hover { background-color: #f0f9ff; color: #0369a1; }
+        #mapAlertas { height: 400px; width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 15px; }
+        .zona-banner { background: #e0f2fe; color: #0369a1; padding: 12px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 15px; font-size: 14px; }
+        .btn-telegram { display: block; width: 100%; background-color: #0284C7; color: white; border: none; padding: 15px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .btn-telegram:hover { background-color: #0369a1; }
+        .info-comandos { font-size: 13px; color: #475569; line-height: 1.6; margin-top: 15px; background: #f1f5f9; padding: 12px 15px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+    <h1>🔔 Alertas de Riesgo por Zona</h1>
+    <div class="nav-top">
+        <a href="/" class="btn-nav">⬅ Volver al Mapa de Reportes</a>
+        <a href="/estadisticas" class="btn-nav" style="background-color: #1D3557;">📊 Ver Estadísticas</a>
+    </div>
+
+    <div class="card">
+        <p style="margin-top: 0; color: #475569; font-size: 15px;">
+            Busca tu colonia, estación de Metro o calle habitual, haz clic en el mapa o <strong>arrastra el pin</strong> para ajustar el punto exacto. El círculo azul muestra el <strong>radio de 1 km</strong> que vigilará nuestro bot de Telegram.
+        </p>
+
+        <div class="search-box">
+            <input type="text" id="inputBusqueda" placeholder="Ej. Colonia Del Valle, Metro Copilco, Reforma 222..." onkeydown="if(event.key==='Enter') buscarLugar()">
+            <button type="button" class="btn-buscar" onclick="buscarLugar()">🔍 Buscar</button>
+        </div>
+        <ul id="listaResultados" class="resultados-lista"></ul>
+
+        <div id="mapAlertas"></div>
+
+        <div class="zona-banner">
+            📍 <span id="textoZona">Busca un lugar o haz clic en el mapa para fijar tu geocerca...</span>
+        </div>
+
+        <button type="button" class="btn-telegram" onclick="activarEnTelegram()">
+            📲 Activar alertas de esta zona en Telegram
+        </button>
+        <p id="estadoMensaje" style="text-align: center; font-weight: bold; font-size: 14px; margin-bottom: 0;"></p>
+
+        <div class="info-comandos">
+            <strong>¿Cómo funciona?</strong> Al presionar el botón se abrirá tu app de Telegram; solo toca <strong>"Iniciar"</strong> en el chat del bot y quedarás suscrito automáticamente (máximo 5 zonas por usuario).<br>
+            • Envía <code>/mis_alertas</code> al bot para consultar tus zonas activas.<br>
+            • Envía <code>/cancelar</code> en cualquier momento para dejar de recibir avisos.
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const BOT_USERNAME = 'Cicloriesgo_Alertas_bot';
+        let latSeleccionada = null;
+        let lngSeleccionada = null;
+        let marcador = null;
+        let circuloRadio = null;
+
+        const map = L.map('mapAlertas').setView([19.432608, -99.133208], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        function fijarGeocerca(lat, lng, etiquetaOpcional = null) {
+            latSeleccionada = lat;
+            lngSeleccionada = lng;
+
+            if (marcador) {
+                marcador.setLatLng([lat, lng]);
+                circuloRadio.setLatLng([lat, lng]);
+            } else {
+                marcador = L.marker([lat, lng], { draggable: true }).addTo(map);
+                circuloRadio = L.circle([lat, lng], {
+                    radius: 1000,
+                    color: '#0284C7',
+                    fillColor: '#38bdf8',
+                    fillOpacity: 0.2,
+                    weight: 2
+                }).addTo(map);
+
+                marcador.on('drag', function(ev) {
+                    circuloRadio.setLatLng(ev.target.getLatLng());
+                });
+
+                marcador.on('dragend', function(ev) {
+                    const pos = ev.target.getLatLng();
+                    fijarGeocerca(pos.lat, pos.lng);
+                });
+            }
+
+            map.setView([lat, lng], 14);
+            document.getElementById('estadoMensaje').textContent = '';
+
+            if (etiquetaOpcional) {
+                document.getElementById('textoZona').textContent = `${etiquetaOpcional} (Radio: 1 km)`;
+                return;
+            }
+
+            document.getElementById('textoZona').textContent = 'Identificando colonia...';
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
+                .then(res => res.json())
+                .then(data => {
+                    const addr = data.address || {};
+                    const col = addr.suburb || addr.neighbourhood || addr.residential || 'Zona marcada';
+                    const alc = addr.borough || addr.municipality || addr.city || 'CDMX';
+                    document.getElementById('textoZona').textContent = `${col}, ${alc} (Radio: 1 km)`;
+                })
+                .catch(() => {
+                    document.getElementById('textoZona').textContent = `Coordenadas ${lat.toFixed(4)}, ${lng.toFixed(4)} (Radio: 1 km)`;
+                });
+        }
+
+        map.on('click', function(e) {
+            document.getElementById('listaResultados').style.display = 'none';
+            fijarGeocerca(e.latlng.lat, e.latlng.lng);
+        });
+
+        function buscarLugar() {
+            const query = document.getElementById('inputBusqueda').value.trim();
+            const lista = document.getElementById('listaResultados');
+            if (!query) return;
+
+            lista.style.display = 'block';
+            lista.innerHTML = '<li style="color: #64748b;">Buscando ubicaciones en CDMX...</li>';
+
+            // Acotado al cuadro delimitador de CDMX y Zona Metropolitana
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&viewbox=-99.45,19.65,-98.85,19.10&bounded=1&limit=5`;
+
+            fetch(url)
+                .then(res => res.json())
+                .then(resultados => {
+                    lista.innerHTML = '';
+                    if (resultados.length === 0) {
+                        const li = document.createElement('li');
+                        li.style.color = '#b91c1c';
+                        li.textContent = 'No se encontraron coincidencias. Intenta con otro nombre o haz clic en el mapa.';
+                        lista.appendChild(li);
+                        return;
+                    }
+
+                    resultados.forEach(item => {
+                        const li = document.createElement('li');
+                        const nombreCorto = item.display_name.split(',').slice(0, 3).join(',');
+                        li.textContent = '📍 ' + nombreCorto;
+                        li.onclick = () => {
+                            lista.style.display = 'none';
+                            fijarGeocerca(parseFloat(item.lat), parseFloat(item.lon), nombreCorto);
+                        };
+                        lista.appendChild(li);
+                    });
+                })
+                .catch(() => {
+                    lista.innerHTML = '<li style="color: #b91c1c;">Error al consultar el buscador.</li>';
+                });
+        }
+
+        function activarEnTelegram() {
+            const estado = document.getElementById('estadoMensaje');
+            if (latSeleccionada === null || lngSeleccionada === null) {
+                estado.style.color = '#b91c1c';
+                estado.textContent = '⚠️ Primero busca una dirección o haz clic en el mapa para marcar tu zona.';
+                return;
+            }
+
+            const latInt = Math.round(latSeleccionada * 100000);
+            const lngInt = Math.round(lngSeleccionada * 100000);
+            const urlBot = `https://t.me/${BOT_USERNAME}?start=${latInt}_${lngInt}`;
+
+            estado.style.color = '#15803d';
+            estado.textContent = 'Abriendo Telegram... Presiona "Iniciar" en el bot para guardar tu alerta.';
+            window.open(urlBot, '_blank');
+        }
+    </script>
+</body>
+</html>

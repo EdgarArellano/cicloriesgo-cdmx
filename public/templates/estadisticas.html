@@ -21,6 +21,12 @@
         .filtros-bar select { padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: #f8fafc; color: #1e293b; min-width: 210px; cursor: pointer; }
         .btn-limpiar { background-color: #e2e8f0; color: #1e293b; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; }
         .btn-limpiar:hover { background-color: #cbd5e1; }
+        .riesgo-section { max-width: 840px; margin: 30px auto; display: flex; flex-wrap: wrap; gap: 20px; }
+        .riesgo-box { flex: 1; min-width: 320px; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .riesgo-box h2 { margin-top: 0; font-size: 17px; color: #1e293b; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; }
+        .tabla-riesgo { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .tabla-riesgo th, .tabla-riesgo td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #f1f5f9; }
+        .score-pill { display: inline-block; padding: 3px 8px; border-radius: 12px; color: white; font-weight: bold; font-size: 12px; }
     </style>
 </head>
 <body>
@@ -77,6 +83,23 @@
 
         <div class="card card-large">
             <canvas id="graficaHoras"></canvas>
+        </div>
+    </div>
+
+    <div class="riesgo-section">
+        <div class="riesgo-box">
+            <h2>🛡️ Índice de Riesgo por Alcaldía (1–10)</h2>
+            <table class="tabla-riesgo">
+                <thead><tr><th>Alcaldía</th><th>Reportes</th><th>Score</th></tr></thead>
+                <tbody id="tablaRiesgoAlcaldias"></tbody>
+            </table>
+        </div>
+        <div class="riesgo-box">
+            <h2>📍 Top Colonias de Mayor Riesgo (1–10)</h2>
+            <table class="tabla-riesgo">
+                <thead><tr><th>Colonia</th><th>Reportes</th><th>Score</th></tr></thead>
+                <tbody id="tablaRiesgoColonias"></tbody>
+            </table>
         </div>
     </div>
 
@@ -188,7 +211,41 @@
                 });
         }
 
+        function cargarIndiceRiesgo() {
+            fetch('/api/indice_riesgo')
+                .then(res => res.json())
+                .then(data => {
+                    const llenarTabla = (idTbody, lista) => {
+                        const tbody = document.getElementById(idTbody);
+                        tbody.innerHTML = '';
+                        lista.forEach(item => {
+                            const tr = document.createElement('tr');
+                            const tdZona = document.createElement('td');
+                            tdZona.textContent = item.zona;
+
+                            const tdRep = document.createElement('td');
+                            tdRep.textContent = `${item.reportes} (${item.robos}R / ${item.accidentes}A)`;
+
+                            const tdScore = document.createElement('td');
+                            const pill = document.createElement('span');
+                            pill.className = 'score-pill';
+                            pill.style.backgroundColor = item.color;
+                            pill.textContent = `${item.score} • ${item.nivel}`;
+                            tdScore.appendChild(pill);
+
+                            tr.appendChild(tdZona);
+                            tr.appendChild(tdRep);
+                            tr.appendChild(tdScore);
+                            tbody.appendChild(tr);
+                        });
+                    };
+                    llenarTabla('tablaRiesgoAlcaldias', data.alcaldias);
+                    llenarTabla('tablaRiesgoColonias', data.colonias);
+                });
+        }
+
         cargarEstadisticas();
+        cargarIndiceRiesgo();
     </script>
 </body>
 </html>

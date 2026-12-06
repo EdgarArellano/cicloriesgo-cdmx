@@ -1,0 +1,22 @@
+name: Despliegue Automatico en DreamHost
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conectar por SSH y actualizar Cicloriesgo
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DREAMHOST_HOST }}
+          username: ${{ secrets.DREAMHOST_USER }}
+          password: ${{ secrets.DREAMHOST_PASSWORD }}
+          port: 22
+          script: |
+            cd ~/cicloriesgo.dreamhosters.com.mx
+            git pull origin main
+            touch public/index.fcgi

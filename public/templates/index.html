@@ -184,7 +184,10 @@
 </head>
 <body>
     <h1>Cicloriesgo: Reporte de Siniestros</h1>
-    <a href="/estadisticas" style="display: inline-block; background-color: #1D3557; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-bottom: 20px;">📊 Ver Estadísticas</a>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
+        <a href="/estadisticas" style="display: inline-block; background-color: #1D3557; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">📊 Ver Estadísticas</a>
+        <a href="/alertas" style="display: inline-block; background-color: #0284C7; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">🔔 Recibir Alertas en Telegram</a>
+    </div>margin-bottom: 20px;">📊 Ver Estadísticas</a>
     <p>Navega en el mapa, haz clic en el lugar exacto del incidente y completa el formulario.</p>
 
     <div id="map"></div>
@@ -305,6 +308,8 @@
         </div>
     </section>
 
+ 
+
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
@@ -340,7 +345,11 @@
 
                     document.getElementById('colonia').value = colonia;
                     document.getElementById('alcaldia').value = alcaldia;
-                    document.getElementById('ubicacion_text').innerText = colonia + ", " + alcaldia;
+
+                    const infoZona = indiceRiesgoCache.colonias.find(c => c.colonia.toLowerCase() === colonia.toLowerCase())
+                                  || indiceRiesgoCache.alcaldias.find(a => a.zona.toLowerCase() === alcaldia.toLowerCase());
+                    const etiquetaRiesgo = infoZona ? `  |  Índice de Riesgo: ${infoZona.score}/10 (${infoZona.nivel})` : '';
+                    document.getElementById('ubicacion_text').innerText = `${colonia}, ${alcaldia}${etiquetaRiesgo}`;
                 })
                 .catch(error => {
                     console.error("Error obteniendo ubicación:", error);
@@ -459,7 +468,6 @@
                 capaPines.addTo(map);
 
                 var filtros = {
-                    "📍 Pines Detallados (Agrupados)": capaPines,
                     "🚨 Robos e Intentos (Rojo)": capaRobos,
                     "⚠️ Accidentes Viales (Azul)": capaAccidentes
                 };
@@ -542,6 +550,15 @@
                 console.error('Error cargando comentarios:', error);
                 document.getElementById('lista_comentarios').textContent = 'No se pudieron cargar los relatos recientes.';
             });
+
+        // 8. PRECARGA DE ÍNDICE DE RIESGO Y SUSCRIPCIÓN TELEGRAM
+        let indiceRiesgoCache = { alcaldias: [], colonias: [] };
+        fetch('/api/indice_riesgo')
+            .then(res => res.json())
+            .then(data => { indiceRiesgoCache = data; })
+            .catch(() => {});
+
+        
     </script>
 
     
