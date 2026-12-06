@@ -254,20 +254,17 @@ def api_estadisticas_datos():
     ''', params).fetchone()
     
     # Evolución mensual: Robos (incluye intentos) vs Accidentes
-    query_mensual = f"""
+    filas_mensuales = conn.execute(f'''
         SELECT
             substr(fecha_hora, 1, 7) AS mes,
             SUM(CASE WHEN tipo_siniestro IN ('Robo', 'Intento de robo') THEN 1 ELSE 0 END) AS robos,
             SUM(CASE WHEN tipo_siniestro = 'Accidente' THEN 1 ELSE 0 END) AS accidentes,
             COUNT(*) AS total
         FROM siniestros_bici
-        {where_clause}
-        AND fecha_hora IS NOT NULL
-        AND length(fecha_hora) >= 7
+        {construir_where(["fecha_hora IS NOT NULL", "length(fecha_hora) >= 7"])}
         GROUP BY mes
         ORDER BY mes ASC
-    """
-    filas_mensuales = conn.execute(query_mensual, params).fetchall()
+    ''', params).fetchall()
 
     tendencia_mensual = [
         {
