@@ -417,7 +417,8 @@
 
     <script>
         var datosCicloviasCache = null;
-var capaCicloviasGeoJson = null;
+        var capaCicloviasGeoJson = null;
+        var capaCiclovias = L.layerGroup();
 
 function estiloTramoCiclovia(feature) {
     const p = feature.properties || {};
@@ -706,7 +707,7 @@ function aplicarFiltroCiclovias() {
                 capaPines.addTo(map);
 
                 // Capas opcionales de infraestructura ciclista (carga bajo demanda)
-                var capaCiclovias = L.layerGroup();
+                
                 var capaBiciestacionamientos = L.layerGroup();
                 var cicloviasCargadas = false;
                 var biciestacionamientosCargados = false;
