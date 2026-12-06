@@ -253,10 +253,60 @@ def api_estadisticas_datos():
         {construir_where()}
     ''', params).fetchone()
     
+    # Evolución mensual: Robos (incluye intentos) vs Accidentes
+    query_mensual = f"""
+        SELECT
+            substr(fecha_hora, 1, 7) AS mes,
+            SUM(CASE WHEN tipo_siniestro IN ('Robo', 'Intento de robo') THEN 1 ELSE 0 END) AS robos,
+            SUM(CASE WHEN tipo_siniestro = 'Accidente' THEN 1 ELSE 0 END) AS accidentes,
+            COUNT(*) AS total
+        FROM siniestros_bici
+        {where_clause}
+        AND fecha_hora IS NOT NULL
+        AND length(fecha_hora) >= 7
+        GROUP BY mes
+        ORDER BY mes ASC
+    """
+    filas_mensuales = conn.execute(query_mensual, params).fetchall()
+
+    tendencia_mensual = [
+        {
+            "mes": row["mes"],
+            "robos": row["robos"],
+            "accidentes": row["accidentes"],
+            "total": row["total"]
+        }
+        for row in filas_mensuales
+    ]
+
+    # Variación porcentual del último mes registrado respecto al penúltimo
+    variacion_mensual = {
+        "porcentaje": None,
+        "mes_actual": None,
+        "mes_anterior": None,
+        "total_actual": 0,
+        "total_anterior": 0
+    }
+    if len(tendencia_mensual) >= 2:
+        actual = tendencia_mensual[-1]
+        anterior = tendencia_mensual[-2]
+        variacion_mensual["mes_actual"] = actual["mes"]
+        variacion_mensual["mes_anterior"] = anterior["mes"]
+        variacion_mensual["total_actual"] = actual["total"]
+        variacion_mensual["total_anterior"] = anterior["total"]
+        if anterior["total"] > 0:
+            pct = ((actual["total"] - anterior["total"]) / anterior["total"]) * 100
+            variacion_mensual["porcentaje"] = round(pct, 1)
+    elif len(tendencia_mensual) == 1:
+        variacion_mensual["mes_actual"] = tendencia_mensual[0]["mes"]
+        variacion_mensual["total_actual"] = tendencia_mensual[0]["total"]
+        
     conn.close()
 
     return jsonify({
         'alcaldias_disponibles': [row['alcaldia'] for row in lista_alcaldias],
+        "tendencia_mensual": tendencia_mensual,
+        "variacion_mensual": variacion_mensual,
         'tipos': [{'label': row['tipo_siniestro'], 'value': row['total']} for row in tipos],
         'candados': [{'label': row['tipo_candado'], 'value': row['total']} for row in candados],
         'aseguramiento': [{'label': row['metodo_aseguramiento'], 'value': row['total']} for row in aseguramiento],

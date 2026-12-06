@@ -62,6 +62,11 @@
             <h3>Valor Promedio de Bicicleta</h3>
             <p id="kpiPromedio">$0.00</p>
         </div>
+        <div class="kpi-card" id="cardVariacion" style="background: #475569;">
+            <h3>Variación Último Mes</h3>
+            <p id="kpiVariacion">—</p>
+            <small id="kpiVariacionDetalle" style="display: block; margin-top: 6px; font-size: 12px; opacity: 0.9;">Sin comparativa previa</small>
+        </div>
     </div>
 
     <div class="dashboard">
@@ -83,6 +88,10 @@
 
         <div class="card card-large">
             <canvas id="graficaHoras"></canvas>
+        </div>
+
+        <div class="card card-large">
+            <canvas id="graficaTendenciaMensual"></canvas>
         </div>
     </div>
 
@@ -208,6 +217,84 @@
                             scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
                         }
                     });
+
+                    // 6. KPI Variación Mensual
+                    const varData = data.variacion_mensual || {};
+                    const cardVar = document.getElementById('cardVariacion');
+                    const elPct = document.getElementById('kpiVariacion');
+                    const elDet = document.getElementById('kpiVariacionDetalle');
+
+                    if (varData.porcentaje !== null && varData.porcentaje !== undefined) {
+                        const signo = varData.porcentaje > 0 ? '+' : '';
+                        const flecha = varData.porcentaje > 0 ? '▲' : (varData.porcentaje < 0 ? '▼' : '●');
+                        elPct.innerText = `${flecha} ${signo}${varData.porcentaje}%`;
+                        elDet.innerText = `${varData.mes_actual} (${varData.total_actual}) vs ${varData.mes_anterior} (${varData.total_anterior})`;
+                        cardVar.style.background = varData.porcentaje > 0 ? '#B91C1C' : (varData.porcentaje < 0 ? '#059669' : '#475569');
+                    } else if (varData.mes_actual) {
+                        elPct.innerText = `${varData.total_actual} rep.`;
+                        elDet.innerText = `Primer mes registrado (${varData.mes_actual})`;
+                        cardVar.style.background = '#475569';
+                    } else {
+                        elPct.innerText = '—';
+                        elDet.innerText = 'Sin datos suficientes';
+                        cardVar.style.background = '#475569';
+                    }
+
+                    // 7. Tendencia Mensual y Estacionalidad (Líneas)
+                    const serieMensual = data.tendencia_mensual || [];
+                    const nombresMeses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+                    const etiquetasMes = serieMensual.map(d => {
+                        const partes = d.mes.split('-');
+                        if (partes.length === 2) {
+                            const idx = parseInt(partes[1], 10) - 1;
+                            return `${nombresMeses[idx] || partes[1]} ${partes[0]}`;
+                        }
+                        return d.mes;
+                    });
+
+                    renderizarGrafica('graficaTendenciaMensual', {
+                        type: 'line',
+                        data: {
+                            labels: etiquetasMes,
+                            datasets: [
+                                {
+                                    label: '🚨 Robos e Intentos',
+                                    data: serieMensual.map(d => d.robos),
+                                    borderColor: '#E63946',
+                                    backgroundColor: 'rgba(230, 57, 70, 0.12)',
+                                    borderWidth: 3,
+                                    tension: 0.3,
+                                    fill: true,
+                                    pointRadius: 4
+                                },
+                                {
+                                    label: '⚠️ Accidentes Viales',
+                                    data: serieMensual.map(d => d.accidentes),
+                                    borderColor: '#0284C7',
+                                    backgroundColor: 'rgba(2, 132, 199, 0.12)',
+                                    borderWidth: 3,
+                                    tension: 0.3,
+                                    fill: true,
+                                    pointRadius: 4
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: 'Tendencia Mensual y Estacionalidad (Robos vs. Accidentes)',
+                                    font: { size: 16 }
+                                }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                            }
+                        }
+                    });
+                    
                 });
         }
 
