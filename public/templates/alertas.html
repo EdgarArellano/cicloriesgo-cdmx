@@ -105,6 +105,16 @@
                 });
             }
 
+            marcador.bindPopup(`
+                <div style="text-align: center; font-family: Arial, sans-serif; font-size: 13px;">
+                    <strong>🛡️ Geocerca (1 km)</strong><br>
+                    <button type="button" onclick="activarEnTelegram()"
+                            style="margin-top: 6px; padding: 6px 10px; background: #0284C7; color: #fff; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">
+                        🔔 Vigilar esta zona
+                    </button>
+                </div>
+            `).openPopup();
+
             map.setView([lat, lng], 14);
             document.getElementById('estadoMensaje').textContent = '';
 

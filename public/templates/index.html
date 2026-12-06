@@ -227,20 +227,7 @@
             transform: none;
             box-shadow: none;
         }
-        .link-geocerca {
-            display: inline-block;
-            margin-top: 8px;
-            padding: 6px 12px;
-            background-color: #0284C7;
-            color: #ffffff;
-            text-decoration: none;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: bold;
-        }
-        .link-geocerca:hover {
-            background-color: #0369a1;
-        }
+        
         .resultados-lista {
             list-style: none;
             padding: 0;
@@ -297,8 +284,7 @@
         </div>
 
         <div style="background: #e2e8f0; padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-weight: bold; color: #1D3557;">
-            <div>📍 <span id="ubicacion_text">Haz clic en el mapa o usa tu GPS...</span></div>
-            <a id="btnVigilarZona" href="/alertas" class="link-geocerca hidden">🔔 Vigilar esta zona (radio 1 km) en Telegram</a>
+            📍 <span id="ubicacion_text">Haz clic en el mapa o usa tu GPS...</span>
         </div>
 
         <div class="form-group">
@@ -415,10 +401,16 @@
 
         var marker;
 
-        function actualizarEnlaceGeocerca(lat, lng) {
-            const enlace = document.getElementById('btnVigilarZona');
-            enlace.href = `/alertas?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`;
-            enlace.classList.remove('hidden');
+        function obtenerHtmlPopupPin(lat, lng) {
+            return `
+                <div style="text-align: center; font-family: Arial, sans-serif; font-size: 13px;">
+                    <strong>📍 Punto seleccionado</strong><br>
+                    <a href="/alertas?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}"
+                       style="display: inline-block; margin-top: 6px; padding: 6px 10px; background: #0284C7; color: #fff; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                       🔔 Vigilar esta zona
+                    </a>
+                </div>
+            `;
         }
 
         function usarUbicacionActual() {
@@ -463,10 +455,11 @@
                 });
             }
 
+            marker.bindPopup(obtenerHtmlPopupPin(lat, lng)).openPopup();
+
             document.getElementById('latitud').value = lat;
             document.getElementById('longitud').value = lng;
             document.getElementById('ubicacion_text').innerText = "Buscando zona...";
-            actualizarEnlaceGeocerca(lat, lng);
 
             fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
                 .then(response => response.json())
