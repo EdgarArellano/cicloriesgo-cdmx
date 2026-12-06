@@ -17,6 +17,8 @@
         .search-box input:focus { border-color: #0284C7; background-color: #ffffff; outline: none; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15); }
         .btn-buscar { background-color: #1D3557; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
         .btn-buscar:hover { background-color: #0f172a; }
+        .btn-gps { background-color: #0284C7; color: white; border: none; padding: 12px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; white-space: nowrap; }
+        .btn-gps:hover { background-color: #0369a1; }
         .resultados-lista { list-style: none; padding: 0; margin: 0 0 15px 0; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; display: none; }
         .resultados-lista li { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; cursor: pointer; font-size: 14px; background: #ffffff; }
         .resultados-lista li:last-child { border-bottom: none; }
@@ -41,9 +43,10 @@
             Busca tu colonia, estación de Metro o calle habitual, haz clic en el mapa o <strong>arrastra el pin</strong> para ajustar el punto exacto. El círculo azul muestra el <strong>radio de 1 km</strong> que vigilará nuestro bot de Telegram.
         </p>
 
-        <div class="search-box">
+        <div class="search-box" style="flex-wrap: wrap;">
             <input type="text" id="inputBusqueda" placeholder="Ej. Colonia Del Valle, Metro Copilco, Reforma 222..." onkeydown="if(event.key==='Enter') buscarLugar()">
             <button type="button" class="btn-buscar" onclick="buscarLugar()">🔍 Buscar</button>
+            <button type="button" id="btnGpsAlertas" class="btn-gps" onclick="usarUbicacionActualAlertas()">📍 Mi ubicación</button>
         </div>
         <ul id="listaResultados" class="resultados-lista"></ul>
 
@@ -181,11 +184,39 @@
                 });
         }
 
+        function usarUbicacionActualAlertas() {
+            const btn = document.getElementById('btnGpsAlertas');
+            if (!navigator.geolocation) {
+                alert('Tu navegador no soporta geolocalización GPS.');
+                return;
+            }
+
+            const textoOriginal = btn.textContent;
+            btn.textContent = '⏳ Ubicando...';
+            btn.disabled = true;
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    document.getElementById('listaResultados').style.display = 'none';
+                    fijarGeocerca(pos.coords.latitude, pos.coords.longitude);
+                    btn.textContent = textoOriginal;
+                    btn.disabled = false;
+                },
+                (err) => {
+                    btn.textContent = textoOriginal;
+                    btn.disabled = false;
+                    alert('No se pudo obtener tu ubicación. Verifica los permisos de GPS en tu navegador.');
+                    console.error('Error GPS:', err);
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
         function activarEnTelegram() {
             const estado = document.getElementById('estadoMensaje');
             if (latSeleccionada === null || lngSeleccionada === null) {
                 estado.style.color = '#b91c1c';
-                estado.textContent = '⚠️ Primero busca una dirección o haz clic en el mapa para marcar tu zona.';
+                estado.textContent = '⚠️ Primero busca una dirección, usa tu GPS o haz clic en el mapa para marcar tu zona.';
                 return;
             }
 
@@ -196,13 +227,6 @@
             estado.style.color = '#15803d';
             estado.textContent = 'Abriendo Telegram... Presiona "Iniciar" en el bot para guardar tu alerta.';
             window.open(urlBot, '_blank');
-        }
-
-        const paramsUrl = new URLSearchParams(window.location.search);
-        const latParam = parseFloat(paramsUrl.get('lat'));
-        const lngParam = parseFloat(paramsUrl.get('lng'));
-        if (!isNaN(latParam) && !isNaN(lngParam)) {
-            fijarGeocerca(latParam, lngParam);
         }
     </script>
 </body>
