@@ -735,13 +735,13 @@ function aplicarFiltroCiclovias() {
                                     datosCicloviasCache = geojson;
                                     aplicarFiltroCiclovias();
                                 })
-                                .catch(err => {
-                                    cicloviasCargadas = false;
-                                    document.getElementById('barraFiltroCiclovias').style.display = 'none';
-                                    map.removeLayer(capaCiclovias);
-                                    alert('Aún no se ha cargado el archivo ciclovias_cdmx.geojson en el servidor.');
-                                    console.error(err);
-                                });
+                               .catch(err => {
+                                        cicloviasCargadas = false;
+                                        document.getElementById('barraFiltroCiclovias').style.display = 'none';
+                                        map.removeLayer(capaCiclovias);
+                                        alert('Error al cargar ciclovias_cdmx.geojson: ' + (err.message || err));
+                                        console.error(err);
+                                    });
                         } else {
                             aplicarFiltroCiclovias();
                         }
