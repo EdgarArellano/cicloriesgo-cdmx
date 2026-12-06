@@ -180,6 +180,57 @@
             overflow: hidden;
             opacity: 0;
         }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .search-box input {
+            flex: 1;
+        }
+        .btn-buscar-mapa {
+            background-color: #1D3557;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            text-transform: none;
+            letter-spacing: normal;
+            width: auto;
+            margin-top: 0;
+            box-shadow: none;
+        }
+        .btn-buscar-mapa:hover {
+            background-color: #0f172a;
+            transform: none;
+            box-shadow: none;
+        }
+        .resultados-lista {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 15px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+            display: none;
+            background: #ffffff;
+        }
+        .resultados-lista li {
+            padding: 10px 14px;
+            border-bottom: 1px solid #e2e8f0;
+            cursor: pointer;
+            font-size: 14px;
+            color: #1e293b;
+        }
+        .resultados-lista li:last-child {
+            border-bottom: none;
+        }
+        .resultados-lista li:hover {
+            background-color: #f0f9ff;
+            color: #0369a1;
+        }
     </style>
 </head>
 <body>
@@ -188,7 +239,13 @@
         <a href="/estadisticas" style="display: inline-block; background-color: #1D3557; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">📊 Ver Estadísticas</a>
         <a href="/alertas" style="display: inline-block; background-color: #0284C7; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">🔔 Recibir Alertas en Telegram</a>
     </div>
-    <p>Navega en el mapa, haz clic en el lugar exacto del incidente y completa el formulario.</p>
+    <p>Busca una calle o estación de Metro, o haz clic en el mapa para marcar el lugar exacto del incidente.</p>
+
+    <div class="search-box">
+        <input type="text" id="inputBusquedaMapa" placeholder="Ej. Metro Copilco, Insurgentes Sur 1457, Reforma 222..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); buscarLugarMapa(); }">
+        <button type="button" class="btn-buscar-mapa" onclick="buscarLugarMapa()">🔍 Buscar</button>
+    </div>
+    <ul id="listaResultadosMapa" class="resultados-lista"></ul>
 
     <div id="map"></div>
 
@@ -321,16 +378,18 @@
         }).addTo(map);
 
         var marker;
-        map.on('click', function(e) {
-            var lat = e.latlng.lat;
-            var lng = e.latlng.lng;
 
+        function colocarPinYConsultarZona(lat, lng) {
             if (marker) {
-                marker.setLatLng(e.latlng);
+                marker.setLatLng([lat, lng]);
             } else {
-                marker = L.marker(e.latlng).addTo(map);
+                marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+                marker.on('dragend', function(ev) {
+                    const pos = ev.target.getLatLng();
+                    colocarPinYConsultarZona(pos.lat, pos.lng);
+                });
             }
-            
+
             document.getElementById('latitud').value = lat;
             document.getElementById('longitud').value = lng;
             document.getElementById('ubicacion_text').innerText = "Buscando zona...";
@@ -354,6 +413,52 @@
                     console.error("Error obteniendo ubicación:", error);
                     document.getElementById('ubicacion_text').innerText = "Ubicación manual activada";
                 });
+        }
+
+        function buscarLugarMapa() {
+            const query = document.getElementById('inputBusquedaMapa').value.trim();
+            const lista = document.getElementById('listaResultadosMapa');
+            if (!query) return;
+
+            lista.style.display = 'block';
+            lista.innerHTML = '<li style="color: #64748b;">Buscando ubicaciones en CDMX...</li>';
+
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&viewbox=-99.45,19.65,-98.85,19.10&bounded=1&limit=5`;
+
+            fetch(url)
+                .then(res => res.json())
+                .then(resultados => {
+                    lista.innerHTML = '';
+                    if (resultados.length === 0) {
+                        const li = document.createElement('li');
+                        li.style.color = '#b91c1c';
+                        li.textContent = 'No se encontraron coincidencias. Intenta con otra referencia o haz clic en el mapa.';
+                        lista.appendChild(li);
+                        return;
+                    }
+
+                    resultados.forEach(item => {
+                        const li = document.createElement('li');
+                        const nombreCorto = item.display_name.split(',').slice(0, 3).join(',');
+                        li.textContent = '📍 ' + nombreCorto;
+                        li.onclick = () => {
+                            lista.style.display = 'none';
+                            const lat = parseFloat(item.lat);
+                            const lng = parseFloat(item.lon);
+                            map.setView([lat, lng], 16);
+                            colocarPinYConsultarZona(lat, lng);
+                        };
+                        lista.appendChild(li);
+                    });
+                })
+                .catch(() => {
+                    lista.innerHTML = '<li style="color: #b91c1c;">Error al consultar el buscador.</li>';
+                });
+        }
+
+        map.on('click', function(e) {
+            document.getElementById('listaResultadosMapa').style.display = 'none';
+            colocarPinYConsultarZona(e.latlng.lat, e.latlng.lng);
         });
 
         function toggleCampos() {
