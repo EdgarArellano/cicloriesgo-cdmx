@@ -285,6 +285,15 @@
 
     <div id="map"></div>
 
+    <div id="barraFiltroCiclovias" style="display: none; align-items: center; gap: 10px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #86efac; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px;">
+    <label for="filtroFuenteCiclovias" style="margin: 0; color: #166534; font-weight: bold;">🚴 Fuente de vías ciclables:</label>
+    <select id="filtroFuenteCiclovias" onchange="aplicarFiltroCiclovias()" style="width: auto; min-width: 210px; padding: 8px 12px; background: #ffffff; border-color: #86efac; color: #14532d;">
+        <option value="todas">Todas las vías (CDMX + OSM)</option>
+        <option value="cdmx">Solo CDMX oficial</option>
+        <option value="osm">Solo OpenStreetMap (OSM)</option>
+    </select>
+</div>
+
     <form action="/reportar" method="POST">
         <input type="hidden" id="latitud" name="latitud" required>
         <input type="hidden" id="longitud" name="longitud" required>
@@ -407,6 +416,62 @@
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
     <script>
+        var datosCicloviasCache = null;
+var capaCicloviasGeoJson = null;
+
+function estiloTramoCiclovia(feature) {
+    const p = feature.properties || {};
+    const tipo = (p.TIPO_IC || '').toLowerCase();
+    const esConfinada = tipo.includes('ciclovía') || tipo.includes('ciclovia') || tipo.includes('confinad');
+    return {
+        color: esConfinada ? '#059669' : '#10B981',
+        weight: esConfinada ? 4 : 3,
+        opacity: 0.85,
+        dashArray: esConfinada ? null : '6, 6'
+    };
+}
+
+function configurarPopupCiclovia(feature, layer) {
+    const p = feature.properties || {};
+    const nombre = p.NOMBRE || p.VIALIDAD || 'Infraestructura ciclista';
+    const tipo = p.TIPO_IC || 'Vía ciclista';
+    const alcaldia = p.ALCALDIA || '';
+    const longitud = p.LONG_KM ? `${Number(p.LONG_KM).toFixed(2)} km` : '';
+    const fuente = p.FUENTE === 'OSM' ? 'OpenStreetMap' : 'Datos Abiertos CDMX';
+    layer.bindPopup(`
+        <div class="popup-siniestro">
+            <strong style="color:#059669;">🚴 ${nombre}</strong>
+            <p><strong>Tipo:</strong> ${tipo}</p>
+            ${alcaldia ? `<p><strong>Alcaldía:</strong> ${alcaldia}</p>` : ''}
+            ${longitud ? `<p><strong>Longitud:</strong> ${longitud}</p>` : ''}
+            <p><strong>Fuente:</strong> ${fuente}</p>
+        </div>
+    `);
+}
+
+function aplicarFiltroCiclovias() {
+    if (!datosCicloviasCache) return;
+
+    const modo = document.getElementById('filtroFuenteCiclovias').value;
+    const featuresFiltradas = (datosCicloviasCache.features || []).filter(feat => {
+        const fuente = (feat.properties && feat.properties.FUENTE) || 'CDMX';
+        if (modo === 'cdmx') return fuente !== 'OSM';
+        if (modo === 'osm') return fuente === 'OSM';
+        return true;
+    });
+
+    if (capaCicloviasGeoJson) {
+        capaCiclovias.removeLayer(capaCicloviasGeoJson);
+    }
+
+    capaCicloviasGeoJson = L.geoJSON(
+        { type: 'FeatureCollection', features: featuresFiltradas },
+        {
+            style: estiloTramoCiclovia,
+            onEachFeature: configurarPopupCiclovia
+        }
+    ).addTo(capaCiclovias);
+}
         var map = L.map('map').setView([19.432608, -99.133208], 13);
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -656,49 +721,29 @@
                 L.control.layers(null, filtros, { collapsed: false, position: 'topright' }).addTo(map);
 
                 map.on('overlayadd', function(e) {
-                    if (e.layer === capaCiclovias && !cicloviasCargadas) {
-                        cicloviasCargadas = true;
-                        fetch('/static/data/ciclovias_cdmx.geojson')
-                            .then(res => {
-                                if (!res.ok) throw new Error('Archivo de ciclovías no encontrado');
-                                return res.json();
-                            })
-                            .then(geojson => {
-                                L.geoJSON(geojson, {
-                                    style: function(feature) {
-                                        const p = feature.properties || {};
-                                        const tipo = (p.TIPO_IC || '').toLowerCase();
-                                        const esConfinada = tipo.includes('ciclovía') || tipo.includes('ciclovia') || tipo.includes('confinad');
-                                        return {
-                                            color: esConfinada ? '#059669' : '#10B981',
-                                            weight: esConfinada ? 4 : 3,
-                                            opacity: 0.85,
-                                            dashArray: esConfinada ? null : '6, 6'
-                                        };
-                                    },
-                                    onEachFeature: function(feature, layer) {
-                                        const p = feature.properties || {};
-                                        const nombre = p.NOMBRE || p.VIALIDAD || 'Infraestructura ciclista';
-                                        const tipo = p.TIPO_IC || 'Vía ciclista';
-                                        const alcaldia = p.ALCALDIA || '';
-                                        const longitud = p.LONG_KM ? `${Number(p.LONG_KM).toFixed(2)} km` : '';
-                                        layer.bindPopup(`
-                                            <div class="popup-siniestro">
-                                                <strong style="color:#059669;">🚴 ${nombre}</strong>
-                                                <p><strong>Tipo:</strong> ${tipo}</p>
-                                                ${alcaldia ? `<p><strong>Alcaldía:</strong> ${alcaldia}</p>` : ''}
-                                                ${longitud ? `<p><strong>Longitud:</strong> ${longitud}</p>` : ''}
-                                            </div>
-                                        `);
-                                    }
-                                }).addTo(capaCiclovias);
-                            })
-                            .catch(err => {
-                                cicloviasCargadas = false;
-                                map.removeLayer(capaCiclovias);
-                                alert('Aún no se ha cargado el archivo ciclovias_cdmx.geojson en el servidor.');
-                                console.error(err);
-                            });
+                    if (e.layer === capaCiclovias) {
+                        document.getElementById('barraFiltroCiclovias').style.display = 'flex';
+                        if (!cicloviasCargadas) {
+                            cicloviasCargadas = true;
+                            fetch('/static/data/ciclovias_cdmx.geojson')
+                                .then(res => {
+                                    if (!res.ok) throw new Error('Archivo de ciclovías no encontrado');
+                                    return res.json();
+                                })
+                                .then(geojson => {
+                                    datosCicloviasCache = geojson;
+                                    aplicarFiltroCiclovias();
+                                })
+                                .catch(err => {
+                                    cicloviasCargadas = false;
+                                    document.getElementById('barraFiltroCiclovias').style.display = 'none';
+                                    map.removeLayer(capaCiclovias);
+                                    alert('Aún no se ha cargado el archivo ciclovias_cdmx.geojson en el servidor.');
+                                    console.error(err);
+                                });
+                        } else {
+                            aplicarFiltroCiclovias();
+                        }
                     }
 
                     if (e.layer === capaBiciestacionamientos && !biciestacionamientosCargados) {
@@ -747,6 +792,12 @@
                                 alert('Aún no se ha cargado el archivo biciestacionamientos_cdmx.geojson en el servidor.');
                                 console.error(err);
                             });
+                    }
+                });
+
+                map.on('overlayremove', function(e) {
+                    if (e.layer === capaCiclovias) {
+                        document.getElementById('barraFiltroCiclovias').style.display = 'none';
                     }
                 });
             })
