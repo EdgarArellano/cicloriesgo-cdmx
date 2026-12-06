@@ -156,6 +156,20 @@
         .pin-robo { background-color: #E63946; }
         .pin-intento { background-color: #D97706; }
         .pin-accidente { background-color: #0284C7; }
+        .pin-biciestacionamiento {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            background-color: #059669;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+        }
         .popup-siniestro {
             font-family: Arial, sans-serif;
             font-size: 13px;
@@ -401,17 +415,7 @@
 
         var marker;
 
-        function obtenerHtmlPopupPin(lat, lng) {
-            return `
-                <div style="text-align: center; font-family: Arial, sans-serif; font-size: 13px;">
-                    <strong>📍 Punto seleccionado</strong><br>
-                    <a href="/alertas?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}"
-                       style="display: inline-block; margin-top: 6px; padding: 6px 10px; background: #0284C7; color: #fff; text-decoration: none; border-radius: 5px; font-weight: bold;">
-                       🔔 Vigilar esta zona
-                    </a>
-                </div>
-            `;
-        }
+        
 
         function usarUbicacionActual() {
             const btn = document.getElementById('btnGpsMapa');
@@ -636,12 +640,115 @@
                 capaAccidentes.addTo(map);
                 capaPines.addTo(map);
 
+                // Capas opcionales de infraestructura ciclista (carga bajo demanda)
+                var capaCiclovias = L.layerGroup();
+                var capaBiciestacionamientos = L.layerGroup();
+                var cicloviasCargadas = false;
+                var biciestacionamientosCargados = false;
+
                 var filtros = {
                     "🚨 Robos e Intentos (Rojo)": capaRobos,
-                    "⚠️ Accidentes Viales (Azul)": capaAccidentes
+                    "⚠️ Accidentes Viales (Azul)": capaAccidentes,
+                    "🚴 Ciclovías CDMX (Verde)": capaCiclovias,
+                    "🅿️ Biciestacionamientos": capaBiciestacionamientos
                 };
 
                 L.control.layers(null, filtros, { collapsed: false, position: 'topright' }).addTo(map);
+
+                map.on('overlayadd', function(e) {
+                    if (e.layer === capaCiclovias && !cicloviasCargadas) {
+                        cicloviasCargadas = true;
+                        fetch('/static/data/ciclovias_cdmx.geojson')
+                            .then(res => {
+                                if (!res.ok) throw new Error('Archivo de ciclovías no encontrado');
+                                return res.json();
+                            })
+                            .then(geojson => {
+                                L.geoJSON(geojson, {
+                                    style: function(feature) {
+                                        const p = feature.properties || {};
+                                        const tipo = (p.TIPO_IC || '').toLowerCase();
+                                        const esConfinada = tipo.includes('ciclovía') || tipo.includes('ciclovia') || tipo.includes('confinad');
+                                        return {
+                                            color: esConfinada ? '#059669' : '#10B981',
+                                            weight: esConfinada ? 4 : 3,
+                                            opacity: 0.85,
+                                            dashArray: esConfinada ? null : '6, 6'
+                                        };
+                                    },
+                                    onEachFeature: function(feature, layer) {
+                                        const p = feature.properties || {};
+                                        const nombre = p.NOMBRE || p.VIALIDAD || 'Infraestructura ciclista';
+                                        const tipo = p.TIPO_IC || 'Vía ciclista';
+                                        const alcaldia = p.ALCALDIA || '';
+                                        const longitud = p.LONG_KM ? `${Number(p.LONG_KM).toFixed(2)} km` : '';
+                                        layer.bindPopup(`
+                                            <div class="popup-siniestro">
+                                                <strong style="color:#059669;">🚴 ${nombre}</strong>
+                                                <p><strong>Tipo:</strong> ${tipo}</p>
+                                                ${alcaldia ? `<p><strong>Alcaldía:</strong> ${alcaldia}</p>` : ''}
+                                                ${longitud ? `<p><strong>Longitud:</strong> ${longitud}</p>` : ''}
+                                            </div>
+                                        `);
+                                    }
+                                }).addTo(capaCiclovias);
+                            })
+                            .catch(err => {
+                                cicloviasCargadas = false;
+                                map.removeLayer(capaCiclovias);
+                                alert('Aún no se ha cargado el archivo ciclovias_cdmx.geojson en el servidor.');
+                                console.error(err);
+                            });
+                    }
+
+                    if (e.layer === capaBiciestacionamientos && !biciestacionamientosCargados) {
+                        biciestacionamientosCargados = true;
+                        fetch('/static/data/biciestacionamientos_cdmx.geojson')
+                            .then(res => {
+                                if (!res.ok) throw new Error('Archivo de biciestacionamientos no encontrado');
+                                return res.json();
+                            })
+                            .then(geojson => {
+                                L.geoJSON(geojson, {
+                                    pointToLayer: function(feature, latlng) {
+                                        return L.marker(latlng, {
+                                            icon: L.divIcon({
+                                                className: '',
+                                                html: '<div class="pin-biciestacionamiento">P</div>',
+                                                iconSize: [22, 22],
+                                                iconAnchor: [11, 11],
+                                                popupAnchor: [0, -11]
+                                            })
+                                        });
+                                    },
+                                    onEachFeature: function(feature, layer) {
+                                        const p = feature.properties || {};
+                                        const nombre = p.NOMBRE || 'Biciestacionamiento CDMX';
+                                        const sistema = p.SISTEMA || '';
+                                        const capacidad = p.CAPACIDAD ? `${p.CAPACIDAD} bicis` : '';
+                                        const ubicacion = p.UBICACION || '';
+                                        const alcaldia = p.ALCALDIA || '';
+                                        const operacion = p.OPERACION || '';
+                                        layer.bindPopup(`
+                                            <div class="popup-siniestro">
+                                                <strong style="color:#059669;">🅿️ ${nombre}</strong>
+                                                ${sistema ? `<p><strong>Tipo:</strong> ${sistema}</p>` : ''}
+                                                ${capacidad ? `<p><strong>Capacidad:</strong> ${capacidad}</p>` : ''}
+                                                ${ubicacion ? `<p><strong>Ubicación:</strong> ${ubicacion}${alcaldia ? ` (${alcaldia})` : ''}</p>` : ''}
+                                                ${operacion ? `<p><strong>Estado:</strong> ${operacion}</p>` : ''}
+                                            </div>
+                                        `);
+                                    }
+                                }).addTo(capaBiciestacionamientos);
+                            })
+                            .catch(err => {
+                                biciestacionamientosCargados = false;
+                                map.removeLayer(capaBiciestacionamientos);
+                                alert('Aún no se ha cargado el archivo biciestacionamientos_cdmx.geojson en el servidor.');
+                                console.error(err);
+                            });
+                    }
+                });
             })
             .catch(error => console.error("Error cargando los datos:", error));
 
