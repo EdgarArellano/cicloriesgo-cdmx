@@ -1,0 +1,27 @@
+Options +ExecCGI -Indexes
+AddHandler fcgid-script .fcgi
+
+# 1. Bloquear archivos y carpetas ocultas (.env, .git, .gitignore, .htaccess) antes de pasar a Flask
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule "(^|/)\." - [F,L]
+</IfModule>
+
+# 2. Bloquear bases de datos, scripts, respaldos, logs y configuraciones
+<FilesMatch "\.(db|sqlite|sqlite3|sql|py|pyc|pyo|env|log|bak|old|swp|sh|yml|yaml|toml|ini|md)$">
+    Require all denied
+</FilesMatch>
+
+# 3. Cabeceras de seguridad y control de caché
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+</IfModule>
+
+# 4. Enrutamiento FastCGI hacia Flask (siempre al final)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^(.*)$ index.fcgi/$1 [QSA,L]
+</IfModule>
