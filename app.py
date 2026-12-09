@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, jsonify
+from flask import Flask, render_template, redirect, url_for, jsonify, request, abort
 import os
 import sqlite3
 import time
@@ -16,6 +16,26 @@ public_dir = os.path.join(base_dir, 'public')
 app = Flask(__name__, 
             template_folder=os.path.join(public_dir, 'templates'),
             static_folder=os.path.join(public_dir, 'static'))
+
+
+EXTENSIONES_BLOQUEADAS = {
+    ".db", ".sqlite", ".sqlite3", ".sql",
+    ".py", ".pyc", ".env", ".log", ".bak", ".sh", ".git"
+}
+
+@app.before_request
+def bloquear_archivos_sensibles():
+    ruta = request.path.lower()
+    segmentos = [s for s in ruta.split("/") if s]
+
+    # Bloquear cualquier ruta con segmentos ocultos (/.env, /.git/config)
+    if any(seg.startswith(".") for seg in segmentos):
+        abort(404)
+
+    # Bloquear extensiones sensibles
+    _, ext = os.path.splitext(ruta)
+    if ext in EXTENSIONES_BLOQUEADAS:
+        abort(404)
 
 DB_PATH = '/home/dh_xgqwz8/cicloriesgo.dreamhosters.com.mx/siniestros.db'
 
