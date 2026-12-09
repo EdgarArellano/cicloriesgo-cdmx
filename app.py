@@ -7,6 +7,8 @@ import math
 import json
 import html
 import urllib.request
+import uuid
+from PIL import Image
 
 TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
 
@@ -16,6 +18,30 @@ public_dir = os.path.join(base_dir, 'public')
 app = Flask(__name__, 
             template_folder=os.path.join(public_dir, 'templates'),
             static_folder=os.path.join(public_dir, 'static'))
+
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # Máximo 5 MB
+UPLOAD_FOLDER = os.path.join(public_dir, 'static', 'uploads')
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+EXTENSIONES_IMAGEN = {'jpg', 'jpeg', 'png', 'webp'}
+
+def guardar_imagen_evidencia(archivo):
+    if not archivo or not archivo.filename:
+        return None
+    ext = archivo.filename.rsplit('.', 1)[-1].lower() if '.' in archivo.filename else ''
+    if ext not in EXTENSIONES_IMAGEN:
+        return None
+    try:
+        img = Image.open(archivo.stream)
+        img.verify()
+        archivo.stream.seek(0)
+        img = Image.open(archivo.stream).convert('RGB')
+        img.thumbnail((1280, 1280))
+        nombre_final = f"{uuid.uuid4().hex}.jpg"
+        ruta_destino = os.path.join(UPLOAD_FOLDER, nombre_final)
+        img.save(ruta_destino, format='JPEG', quality=82, optimize=True)
+        return nombre_final
+    except Exception:
+        return None
 
 
 EXTENSIONES_BLOQUEADAS = {
@@ -134,17 +160,18 @@ def reportar():
     
     tipo_accidente = request.form.get('tipo_accidente') if tipo_siniestro == 'Accidente' else None
     gravedad = request.form.get('gravedad') if tipo_siniestro == 'Accidente' else None
+    nombre_imagen = guardar_imagen_evidencia(request.files.get('evidencia'))
 
     conn = get_db_connection()
     conn.execute('''
         INSERT INTO siniestros_bici (
             tipo_siniestro, latitud, longitud, modelo_bici, fecha_hora,
             metodo_robo, tipo_candado, metodo_aseguramiento,
-            tipo_accidente, gravedad, alcaldia, colonia, valor, comentarios
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            tipo_accidente, gravedad, alcaldia, colonia, valor, comentarios, imagen_evidencia
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (tipo_siniestro, latitud, longitud, modelo_bici, fecha_hora, 
           metodo_robo, tipo_candado, metodo_aseguramiento,
-          tipo_accidente, gravedad, alcaldia, colonia, valor, comentarios))
+          tipo_accidente, gravedad, alcaldia, colonia, valor, comentarios, nombre_imagen))
     conn.commit() 
     conn.close()
 
@@ -166,7 +193,7 @@ def api_siniestros():
     siniestros = conn.execute('''
         SELECT latitud, longitud, tipo_siniestro, modelo_bici, fecha_hora,
                tipo_candado, metodo_aseguramiento, tipo_accidente, gravedad,
-               alcaldia, colonia, valor, comentarios
+               alcaldia, colonia, valor, comentarios, imagen_evidencia
         FROM siniestros_bici
     ''').fetchall()
     conn.close()
@@ -184,7 +211,8 @@ def api_siniestros():
         'alcaldia': row['alcaldia'],
         'colonia': row['colonia'],
         'valor': row['valor'],
-        'comentarios': row['comentarios']
+        'comentarios': row['comentarios'],
+        'imagen': f"/static/uploads/{row['imagen_evidencia']}" if row['imagen_evidencia'] else None
     } for row in siniestros]
     return jsonify(data)
 

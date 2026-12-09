@@ -294,7 +294,7 @@
     </select>
 </div>
 
-    <form action="/reportar" method="POST">
+    <form action="/reportar" method="POST" enctype="multipart/form-data">
         <input type="hidden" id="latitud" name="latitud" required>
         <input type="hidden" id="longitud" name="longitud" required>
         <input type="hidden" id="alcaldia" name="alcaldia">
@@ -397,6 +397,12 @@
         <div class="form-group">
             <label for="comentarios">Comentarios o detalles adicionales (Opcional):</label>
             <textarea id="comentarios" name="comentarios" rows="3" placeholder="Ej. Cortaron el candado con cizallas frente al metro, o el carril estaba bloqueado por obra..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="evidencia">📷 Foto de evidencia (Opcional, JPG/PNG/WEBP máx. 5 MB):</label>
+            <input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,image/webp"
+                   style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background-color: #f8fafc; box-sizing: border-box;">
         </div>
 
         <button type="submit">Guardar Reporte en el Mapa</button>
@@ -661,6 +667,22 @@ function aplicarFiltroCiclovias() {
                 box.className = 'popup-comentario';
                 box.textContent = `"${d.comentarios}"`;
                 contenedor.appendChild(box);
+            }
+
+            if (d.imagen && d.imagen.startsWith('/static/uploads/')) {
+                const enlaceImg = document.createElement('a');
+                enlaceImg.href = d.imagen;
+                enlaceImg.target = '_blank';
+                enlaceImg.rel = 'noopener noreferrer';
+
+                const img = document.createElement('img');
+                img.src = d.imagen;
+                img.alt = 'Evidencia del incidente';
+                img.loading = 'lazy';
+                img.style.cssText = 'width: 100%; max-height: 160px; object-fit: cover; border-radius: 6px; margin-top: 8px; display: block;';
+
+                enlaceImg.appendChild(img);
+                contenedor.appendChild(enlaceImg);
             }
 
             return contenedor;
