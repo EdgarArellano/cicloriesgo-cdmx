@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cicloriesgo - Mapa de Prevención</title>
 
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png">
+    <link rel="shortcut icon" href="/static/img/favicon-32x32.png">
+
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
@@ -269,7 +273,10 @@
     </style>
 </head>
 <body>
-    <h1>Cicloriesgo: Reporte de Siniestros</h1>
+    <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
+        <img src="/static/img/logo.png" alt="Logotipo Cicloriesgo" style="width: 54px; height: 54px; border-radius: 50%; object-fit: cover;">
+        <h1 style="margin: 0; color: #1D3557;">Cicloriesgo: Reporte de Siniestros</h1>
+    </div>
     <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
         <a href="/estadisticas" style="display: inline-block; background-color: #1D3557; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">📊 Ver Estadísticas</a>
         <a href="/alertas" style="display: inline-block; background-color: #0284C7; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">🔔 Recibir Alertas en Telegram</a>
