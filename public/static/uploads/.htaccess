@@ -1,0 +1,7 @@
+Options -Indexes
+RemoveHandler .cgi .pl .py .fcgi .php .phtml .sh
+SetHandler default-handler
+
+<FilesMatch "(?i)\.(?!jpe?g$|png$|webp$)[^.]+$">
+    Require all denied
+</FilesMatch>
