@@ -983,9 +983,14 @@ input:focus, select:focus, textarea:focus {
 
 [data-theme="dark"] .navbar,
 [data-theme="dark"] .sticky-filters,
-[data-theme="dark"] .mobile-tabbar {
+[data-theme="dark"] .mobile-tabbar,
+[data-theme="dark"] .kpi-strip {
     background: rgba(17, 24, 39, 0.94);
     border-color: var(--border-color);
+}
+
+[data-theme="dark"] .kpi-strip strong {
+    color: #f8fafc !important;
 }
 
 [data-theme="dark"] .navbar-title,
