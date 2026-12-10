@@ -9,6 +9,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png">
     <link rel="shortcut icon" href="/static/img/favicon-32x32.png">
+    <link rel="manifest" href="/static/manifest.json">
     <link rel="stylesheet" href="/static/css/estilos.css" />
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -23,11 +24,14 @@
                     <span class="navbar-subtitle">Análisis e incidencia ciclista en CDMX</span>
                 </div>
             </a>
-            <nav class="navbar-links">
-                <a href="/" class="nav-link">Mapa</a>
-                <a href="/estadisticas" class="nav-link active">Estadísticas</a>
-                <a href="/alertas" class="nav-link">Alertas Telegram</a>
-            </nav>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <nav class="navbar-links">
+                    <a href="/" class="nav-link">Mapa</a>
+                    <a href="/estadisticas" class="nav-link active">Estadísticas</a>
+                    <a href="/alertas" class="nav-link">Alertas Telegram</a>
+                </nav>
+                <button type="button" id="btnTema" class="btn-theme-toggle" onclick="alternarTema()" title="Cambiar tema claro/oscuro">🌙</button>
+            </div>
         </div>
     </header>
 
@@ -154,8 +158,26 @@
     </nav>
 
     <script>
+        let temaActual = localStorage.getItem('cicloriesgo_tema') || 'light';
+        document.documentElement.setAttribute('data-theme', temaActual);
+
         Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
-        Chart.defaults.color = '#334155';
+        Chart.defaults.color = temaActual === 'dark' ? '#cbd5e1' : '#334155';
+
+        function actualizarIconoTema() {
+            const btn = document.getElementById('btnTema');
+            if (btn) btn.textContent = temaActual === 'dark' ? '☀️' : '🌙';
+        }
+        actualizarIconoTema();
+
+        function alternarTema() {
+            temaActual = temaActual === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('cicloriesgo_tema', temaActual);
+            document.documentElement.setAttribute('data-theme', temaActual);
+            Chart.defaults.color = temaActual === 'dark' ? '#cbd5e1' : '#334155';
+            actualizarIconoTema();
+            cargarEstadisticas();
+        }
 
         const generarColores = (cantidad) => {
             const colores = ['#13294B', '#0284C7', '#E63946', '#D97706', '#059669', '#6366F1', '#0F766E'];

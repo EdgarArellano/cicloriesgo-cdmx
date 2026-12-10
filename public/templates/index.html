@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png">
     <link rel="shortcut icon" href="/static/img/favicon-32x32.png">
-
+    <link rel="manifest" href="/static/manifest.json">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
     <link rel="stylesheet" href="/static/css/estilos.css" />
@@ -24,11 +24,14 @@
                     <span class="navbar-subtitle">Mapa ciudadano de robos y accidentes en bici</span>
                 </div>
             </a>
-            <nav class="navbar-links">
-                <a href="/" class="nav-link active">Mapa</a>
-                <a href="/estadisticas" class="nav-link">Estadísticas</a>
-                <a href="/alertas" class="nav-link">Alertas Telegram</a>
-            </nav>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <nav class="navbar-links">
+                    <a href="/" class="nav-link active">Mapa</a>
+                    <a href="/estadisticas" class="nav-link">Estadísticas</a>
+                    <a href="/alertas" class="nav-link">Alertas Telegram</a>
+                </nav>
+                <button type="button" id="btnTema" class="btn-theme-toggle" onclick="alternarTema()" title="Cambiar tema claro/oscuro">🌙</button>
+            </div>
         </div>
     </header>
 
@@ -341,12 +344,31 @@
         var map = L.map('map', { zoomControl: false }).setView([19.432608, -99.133208], 13);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-        // Mapa base CARTO Positron (limpio para resaltar marcadores y ciclovías)
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        const TILE_LIGHT = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+        const TILE_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+
+        let temaActual = localStorage.getItem('cicloriesgo_tema') || 'light';
+        document.documentElement.setAttribute('data-theme', temaActual);
+
+        const capaBaseMapa = L.tileLayer(temaActual === 'dark' ? TILE_DARK : TILE_LIGHT, {
             attribution: '&copy; OpenStreetMap &copy; CARTO',
             subdomains: 'abcd',
             maxZoom: 19
         }).addTo(map);
+
+        function actualizarIconoTema() {
+            const btn = document.getElementById('btnTema');
+            if (btn) btn.textContent = temaActual === 'dark' ? '☀️' : '🌙';
+        }
+        actualizarIconoTema();
+
+        function alternarTema() {
+            temaActual = temaActual === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('cicloriesgo_tema', temaActual);
+            document.documentElement.setAttribute('data-theme', temaActual);
+            capaBaseMapa.setUrl(temaActual === 'dark' ? TILE_DARK : TILE_LIGHT);
+            actualizarIconoTema();
+        }
 
         var marker;
         let indiceRiesgoCache = { alcaldias: [], colonias: [] };

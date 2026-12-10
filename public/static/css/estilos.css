@@ -966,3 +966,119 @@ input:focus, select:focus, textarea:focus {
         grid-template-columns: 1fr;
     }
 }
+/* --- MODO OSCURO --- */
+[data-theme="dark"] {
+    --bg-page: #0b1120;
+    --bg-surface: #111827;
+    --bg-subtle: #1e293b;
+    --text-main: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --border-color: #1f2937;
+    --border-strong: #334155;
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.45);
+    --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .navbar,
+[data-theme="dark"] .sticky-filters,
+[data-theme="dark"] .mobile-tabbar {
+    background: rgba(17, 24, 39, 0.94);
+    border-color: var(--border-color);
+}
+
+[data-theme="dark"] .navbar-title,
+[data-theme="dark"] h1,
+[data-theme="dark"] h2,
+[data-theme="dark"] h3,
+[data-theme="dark"] .step-title,
+[data-theme="dark"] .faq-details summary {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .nav-link:hover {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .nav-link.active {
+    background: var(--brand-red);
+    color: #ffffff;
+}
+
+[data-theme="dark"] .search-bar-float,
+[data-theme="dark"] .resultados-lista,
+[data-theme="dark"] .chip-toggle,
+[data-theme="dark"] .map-legend {
+    background: rgba(17, 24, 39, 0.95);
+    color: var(--text-main);
+    border-color: var(--border-strong);
+}
+
+[data-theme="dark"] .chip-toggle.active {
+    background: var(--brand-red);
+    border-color: var(--brand-red);
+    color: #ffffff;
+}
+
+[data-theme="dark"] .location-status {
+    background: #1e293b;
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] .location-status.pinned {
+    background: rgba(6, 95, 70, 0.35);
+    border-color: #059669;
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .incident-card-btn.selected[data-val="Robo"] {
+    background: rgba(230, 57, 70, 0.2);
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .incident-card-btn.selected[data-val="Intento de robo"] {
+    background: rgba(217, 119, 6, 0.22);
+    color: #fcd34d;
+}
+
+[data-theme="dark"] .incident-card-btn.selected[data-val="Accidente"] {
+    background: rgba(2, 132, 199, 0.22);
+    color: #7dd3fc;
+}
+
+[data-theme="dark"] .leaflet-popup-content-wrapper,
+[data-theme="dark"] .leaflet-popup-tip {
+    background: #1e293b;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .popup-siniestro {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .mobile-tab.active {
+    background: rgba(230, 57, 70, 0.18);
+    color: #fca5a5;
+}
+
+.btn-theme-toggle {
+    background: var(--bg-page);
+    color: var(--text-main);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: var(--transition);
+    flex-shrink: 0;
+}
+
+.btn-theme-toggle:hover {
+    border-color: var(--brand-navy);
+}
