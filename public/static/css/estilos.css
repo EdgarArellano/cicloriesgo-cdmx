@@ -1087,3 +1087,6 @@ input:focus, select:focus, textarea:focus {
 .btn-theme-toggle:hover {
     border-color: var(--brand-navy);
 }
+[data-theme="dark"] .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+}
