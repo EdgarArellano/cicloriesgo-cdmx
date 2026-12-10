@@ -185,7 +185,7 @@ def reportar():
         comentarios=comentarios
     )
 
-    return redirect(url_for('index'))
+    return redirect(url_for('index', reportado=1, lat=round(latitud, 6), lng=round(longitud, 6)))
 
 @app.route('/api/siniestros')
 def api_siniestros():
@@ -368,9 +368,10 @@ def api_estadisticas_datos():
 def api_comentarios_recientes():
     conn = get_db_connection()
     registros = conn.execute('''
-        SELECT tipo_siniestro, alcaldia, colonia, modelo_bici, fecha_hora, comentarios
+        SELECT tipo_siniestro, alcaldia, colonia, modelo_bici, fecha_hora, comentarios, imagen_evidencia
         FROM siniestros_bici
-        WHERE comentarios IS NOT NULL AND TRIM(comentarios) != ''
+        WHERE (comentarios IS NOT NULL AND TRIM(comentarios) != '')
+           OR (imagen_evidencia IS NOT NULL AND TRIM(imagen_evidencia) != '')
         ORDER BY id DESC
         LIMIT 12
     ''').fetchall()
@@ -383,7 +384,8 @@ def api_comentarios_recientes():
             'colonia': row['colonia'] or 'Zona reportada',
             'modelo': row['modelo_bici'],
             'fecha_hora': row['fecha_hora'],
-            'comentarios': row['comentarios']
+            'comentarios': row['comentarios'] or '',
+            'imagen': f"/static/uploads/{row['imagen_evidencia']}" if row['imagen_evidencia'] else None
         }
         for row in registros
     ])
