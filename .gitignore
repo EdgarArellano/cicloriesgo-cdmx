@@ -1,7 +1,21 @@
-*.db
-*.bak
+# Entorno virtual y caché de Python
 venv/
 __pycache__/
-public/index.fcgi
-ssh.txt
-mejoras.txt
+*.py[cod]
+
+# Base de datos, secretos y respaldos
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.prev
+.env
+
+# Archivos específicos del servidor DreamHost
+index.fcgi
+tmp/
+public/tmp/
+
+# Fotos subidas por usuarios (se conserva solo el .htaccess de bloqueo)
+public/static/uploads/*
+!public/static/uploads/.htaccess
