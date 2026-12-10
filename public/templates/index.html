@@ -682,6 +682,22 @@
             }
         });
 
+        function formatearFechaRelativa(fechaStr) {
+            if (!fechaStr) return 'Fecha no especificada';
+            const fecha = new Date(fechaStr.replace(' ', 'T'));
+            if (isNaN(fecha.getTime())) return fechaStr;
+
+            const diffMin = Math.floor((Date.now() - fecha.getTime()) / 60000);
+            if (diffMin < 1) return 'Hace un momento';
+            if (diffMin < 60) return `Hace ${diffMin} min`;
+            const diffHoras = Math.floor(diffMin / 60);
+            if (diffHoras < 24) return `Hace ${diffHoras} h`;
+            const diffDias = Math.floor(diffHoras / 24);
+            if (diffDias === 1) return 'Ayer';
+            if (diffDias < 30) return `Hace ${diffDias} días`;
+            return fechaStr.split(' ')[0];
+        }
+
         fetch('/api/comentarios_recientes')
             .then(response => response.json())
             .then(registros => {
@@ -689,7 +705,7 @@
                 contenedor.innerHTML = '';
 
                 if (registros.length === 0) {
-                    contenedor.innerHTML = '<p style="color: var(--text-muted);">Aún no hay relatos publicados.</p>';
+                    contenedor.innerHTML = '<p style="color: var(--text-muted);">Aún no hay relatos publicados. ¡Sé el primero en compartir tu experiencia!</p>';
                     return;
                 }
 
@@ -720,18 +736,36 @@
 
                     header.appendChild(zona);
                     header.appendChild(badge);
+                    card.appendChild(header);
 
-                    const body = document.createElement('p');
-                    body.className = 'feed-body';
-                    body.textContent = item.comentarios;
+                    if (item.comentarios && item.comentarios.trim() !== '') {
+                        const body = document.createElement('p');
+                        body.className = 'feed-body';
+                        body.textContent = item.comentarios;
+                        card.appendChild(body);
+                    }
+
+                    if (item.imagen && item.imagen.startsWith('/static/uploads/')) {
+                        const enlace = document.createElement('a');
+                        enlace.href = item.imagen;
+                        enlace.target = '_blank';
+                        enlace.rel = 'noopener noreferrer';
+
+                        const img = document.createElement('img');
+                        img.src = item.imagen;
+                        img.alt = 'Evidencia reportada';
+                        img.loading = 'lazy';
+                        img.style.cssText = 'width: 100%; height: 150px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; display: block;';
+
+                        enlace.appendChild(img);
+                        card.appendChild(enlace);
+                    }
 
                     const meta = document.createElement('div');
                     meta.className = 'feed-meta';
-                    meta.textContent = `${item.modelo} · ${item.fecha_hora || 'Fecha no especificada'}`;
-
-                    card.appendChild(header);
-                    card.appendChild(body);
+                    meta.textContent = `${item.modelo} · ${formatearFechaRelativa(item.fecha_hora)}`;
                     card.appendChild(meta);
+
                     contenedor.appendChild(card);
                 });
             })
@@ -743,6 +777,20 @@
             .then(res => res.json())
             .then(data => { indiceRiesgoCache = data; })
             .catch(() => {});
+
+        // Confirmación visual y centrado automático tras publicar un reporte
+        (function verificarReporteReciente() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('reportado') === '1') {
+                mostrarToast('¡Gracias! Tu reporte ya está publicado en el mapa.', 'success');
+                const lat = parseFloat(params.get('lat'));
+                const lng = parseFloat(params.get('lng'));
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    map.setView([lat, lng], 16);
+                }
+                window.history.replaceState({}, '', '/');
+            }
+        })();
     </script>
 </body>
 </html>
