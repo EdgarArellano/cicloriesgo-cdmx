@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cicloriesgo - Mapa de Prevención</title>
+    <meta name="theme-color" content="#13294B">
+    <title>Cicloriesgo - Mapa Ciudadano de Prevención Ciclista</title>
 
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png">
@@ -11,517 +12,367 @@
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; color: #1e293b; }
-        #map { height: 420px; width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 20px; }
-        .hidden { display: none; }
-        .form-group { margin-bottom: 15px; }
-        
-        input[type="text"], 
-        input[type="number"],
-        input[type="date"], 
-        input[type="time"], 
-        select,
-        textarea {
-            width: 100%; 
-            padding: 12px 15px; 
-            box-sizing: border-box;
-            border: 1px solid #cbd5e1; 
-            border-radius: 8px; 
-            font-size: 15px;
-            background-color: #f8fafc; 
-            color: #334155;
-            transition: all 0.3s ease; 
-            font-family: inherit;
-        }
-
-        input[type="text"]:focus, 
-        input[type="number"]:focus,
-        input[type="date"]:focus, 
-        input[type="time"]:focus, 
-        select:focus,
-        textarea:focus {
-            border-color: #E63946; 
-            background-color: #ffffff; 
-            outline: none; 
-            box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.15); 
-        }
-
-        input[type="date"]::-webkit-calendar-picker-indicator,
-        input[type="time"]::-webkit-calendar-picker-indicator {
-            cursor: pointer;
-            padding: 5px;
-            opacity: 0.6;
-            transition: 0.2s;
-        }
-
-        input[type="date"]::-webkit-calendar-picker-indicator:hover,
-        input[type="time"]::-webkit-calendar-picker-indicator:hover {
-            opacity: 1;
-        }
-
-        label { 
-            font-weight: 600; 
-            display: block; 
-            margin-bottom: 8px; 
-            color: #1e293b;
-            font-size: 14px;
-        }
-
-        button { 
-            background-color: #E63946; 
-            color: white; 
-            border: none; 
-            padding: 14px 24px; 
-            font-size: 16px;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            cursor: pointer; 
-            border-radius: 8px; 
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); 
-            transition: all 0.3s ease; 
-            width: 100%; 
-            margin-top: 15px;
-        }
-
-        button:hover { 
-            background-color: #D62828; 
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2); 
-            transform: translateY(-2px); 
-        }
-
-        button:active {
-            transform: translateY(0); 
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-
-        .feed-section {
-            margin-top: 40px;
-            padding-top: 25px;
-            border-top: 2px solid #e2e8f0;
-        }
-        .feed-section h2 {
-            color: #1D3557;
-            font-size: 20px;
-            margin-bottom: 15px;
-        }
-        .feed-card {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-left: 5px solid #1D3557;
-            border-radius: 8px;
-            padding: 15px;
-            margin-bottom: 12px;
-        }
-        .feed-card.tipo-robo { border-left-color: #E63946; }
-        .feed-card.tipo-intento { border-left-color: #F4A261; }
-        .feed-card.tipo-accidente { border-left-color: #0284C7; }
-        .feed-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 8px;
-            font-size: 13px;
-            color: #475569;
-        }
-        .badge {
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-weight: bold;
-            color: white;
-            font-size: 12px;
-        }
-        .badge-robo { background-color: #E63946; }
-        .badge-intento { background-color: #D97706; }
-        .badge-accidente { background-color: #0284C7; }
-        .feed-body {
-            margin: 0;
-            font-size: 15px;
-            line-height: 1.5;
-            color: #1e293b;
-        }
-        .feed-meta {
-            margin-top: 8px;
-            font-size: 12px;
-            color: #64748b;
-        }
-        .pin-siniestro {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            border: 2.5px solid #ffffff;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
-        }
-        .pin-robo { background-color: #E63946; }
-        .pin-intento { background-color: #D97706; }
-        .pin-accidente { background-color: #0284C7; }
-        .pin-biciestacionamiento {
-            width: 22px;
-            height: 22px;
-            border-radius: 6px;
-            background-color: #059669;
-            color: #ffffff;
-            font-weight: bold;
-            font-size: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 2px solid #ffffff;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
-        }
-        .popup-siniestro {
-            font-family: Arial, sans-serif;
-            font-size: 13px;
-            line-height: 1.45;
-            color: #1e293b;
-            max-width: 250px;
-        }
-        .popup-siniestro p { margin: 4px 0; }
-        .popup-comentario {
-            margin-top: 6px;
-            padding: 6px 8px;
-            background: #f1f5f9;
-            border-left: 3px solid #64748b;
-            border-radius: 4px;
-            font-style: italic;
-        }
-        .campo-verificacion {
-            position: absolute;
-            left: -9999px;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            opacity: 0;
-        }
-        .search-box {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 10px;
-        }
-        .search-box input {
-            flex: 1;
-        }
-        .btn-buscar-mapa {
-            background-color: #1D3557;
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 8px;
-            font-weight: bold;
-            font-size: 14px;
-            text-transform: none;
-            letter-spacing: normal;
-            width: auto;
-            margin-top: 0;
-            box-shadow: none;
-        }
-        .btn-buscar-mapa:hover {
-            background-color: #0f172a;
-            transform: none;
-            box-shadow: none;
-        }
-        .btn-gps {
-            background-color: #0284C7;
-            color: white;
-            border: none;
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-weight: bold;
-            font-size: 14px;
-            text-transform: none;
-            letter-spacing: normal;
-            width: auto;
-            margin-top: 0;
-            box-shadow: none;
-            white-space: nowrap;
-        }
-        .btn-gps:hover {
-            background-color: #0369a1;
-            transform: none;
-            box-shadow: none;
-        }
-        
-        .resultados-lista {
-            list-style: none;
-            padding: 0;
-            margin: 0 0 15px 0;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            overflow: hidden;
-            display: none;
-            background: #ffffff;
-        }
-        .resultados-lista li {
-            padding: 10px 14px;
-            border-bottom: 1px solid #e2e8f0;
-            cursor: pointer;
-            font-size: 14px;
-            color: #1e293b;
-        }
-        .resultados-lista li:last-child {
-            border-bottom: none;
-        }
-        .resultados-lista li:hover {
-            background-color: #f0f9ff;
-            color: #0369a1;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/css/estilos.css" />
 </head>
 <body>
-    <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
-        <img src="/static/img/logo.png" alt="Logotipo Cicloriesgo" style="width: 54px; height: 54px; border-radius: 50%; object-fit: cover;">
-        <h1 style="margin: 0; color: #1D3557;">Cicloriesgo: Reporte de Siniestros</h1>
-    </div>
-    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
-        <a href="/estadisticas" style="display: inline-block; background-color: #1D3557; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">📊 Ver Estadísticas</a>
-        <a href="/alertas" style="display: inline-block; background-color: #0284C7; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">🔔 Recibir Alertas en Telegram</a>
-    </div>
-    <p>Busca una calle o estación de Metro, o haz clic en el mapa para marcar el lugar exacto del incidente.</p>
-
-    <div class="search-box" style="flex-wrap: wrap;">
-        <input type="text" id="inputBusquedaMapa" placeholder="Ej. Metro Copilco, Insurgentes Sur 1457, Reforma 222..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); buscarLugarMapa(); }">
-        <button type="button" class="btn-buscar-mapa" onclick="buscarLugarMapa()">🔍 Buscar</button>
-        <button type="button" id="btnGpsMapa" class="btn-gps" onclick="usarUbicacionActual()">📍 Mi ubicación</button>
-    </div>
-    <ul id="listaResultadosMapa" class="resultados-lista"></ul>
-
-    <div id="map"></div>
-
-    <div id="barraFiltroCiclovias" style="display: none; align-items: center; gap: 10px; flex-wrap: wrap; background: #f0fdf4; border: 1px solid #86efac; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px;">
-    <label for="filtroFuenteCiclovias" style="margin: 0; color: #166534; font-weight: bold;">🚴 Fuente de vías ciclables:</label>
-    <select id="filtroFuenteCiclovias" onchange="aplicarFiltroCiclovias()" style="width: auto; min-width: 210px; padding: 8px 12px; background: #ffffff; border-color: #86efac; color: #14532d;">
-        <option value="todas">Todas las vías (CDMX + OSM)</option>
-        <option value="cdmx">Solo CDMX oficial</option>
-        <option value="osm">Solo OpenStreetMap (OSM)</option>
-    </select>
-</div>
-
-    <form action="/reportar" method="POST" enctype="multipart/form-data">
-        <input type="hidden" id="latitud" name="latitud" required>
-        <input type="hidden" id="longitud" name="longitud" required>
-        <input type="hidden" id="alcaldia" name="alcaldia">
-        <input type="hidden" id="colonia" name="colonia">
-        <input type="hidden" name="form_ts" value="{{ form_ts }}">
-
-        <div class="campo-verificacion" aria-hidden="true">
-            <label for="website_url">No llenar este campo:</label>
-            <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off">
+    <header class="navbar">
+        <div class="navbar-inner">
+            <a href="/" class="navbar-brand">
+                <img src="/static/img/logo.png" alt="Logotipo Cicloriesgo">
+                <div>
+                    <span class="navbar-title">Cicloriesgo</span>
+                    <span class="navbar-subtitle">Mapa ciudadano de robos y accidentes en bici</span>
+                </div>
+            </a>
+            <nav class="navbar-links">
+                <a href="/" class="nav-link active">Mapa</a>
+                <a href="/estadisticas" class="nav-link">Estadísticas</a>
+                <a href="/alertas" class="nav-link">Alertas Telegram</a>
+            </nav>
         </div>
+    </header>
 
-        <div style="background: #e2e8f0; padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-weight: bold; color: #1D3557;">
-            📍 <span id="ubicacion_text">Haz clic en el mapa o usa tu GPS...</span>
-        </div>
+    <div id="toastContainer" class="toast-container"></div>
 
-        <div class="form-group">
-            <label for="tipo_siniestro">Tipo de Incidente:</label>
-            <select id="tipo_siniestro" name="tipo_siniestro" onchange="toggleCampos()" required>
-                <option value="">Selecciona una opción...</option>
-                <option value="Robo">Robo consumado</option>
-                <option value="Intento de robo">Intento de robo (Tentativa)</option>
-                <option value="Accidente">Accidente vial</option>
-            </select>
-        </div>
-
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <div class="form-group" style="flex: 2; min-width: 220px;">
-                <label for="modelo_bici">Modelo de Bicicleta:</label>
-                <input type="text" id="modelo_bici" name="modelo_bici" placeholder="Ej. Giant Talon 4, Fixie armada..." required>
+    <main class="container-wide">
+        <div class="kpi-strip">
+            <div>
+                <strong style="color: var(--brand-navy);">Panorama CDMX:</strong>
+                <span id="resumenRapidoMapa">Cargando actividad reciente...</span>
             </div>
-            <div class="form-group" style="flex: 1; min-width: 180px;">
-                <label for="valor">Valor comercial / pagado (MXN):</label>
-                <input type="number" id="valor" name="valor" placeholder="Ej. 12000 (Opcional)" min="0" step="100">
+            <div style="font-size: 12px; color: var(--text-muted);">
+                Toca el mapa o usa GPS para fijar un reporte
             </div>
         </div>
 
-        <div class="form-group">
-            <label>Fecha y Hora del Suceso:</label>
-            <div style="display: flex; gap: 10px;">
-                <input type="date" id="fecha_input" required>
-                <input type="time" id="hora_input" required>
+        <div class="hero-grid">
+            <!-- COLUMNA IZQUIERDA: MAPA HÉROE -->
+            <div>
+                <div class="map-wrapper">
+                    <div class="map-floating-top">
+                        <div class="search-bar-float">
+                            <input type="text" id="inputBusquedaMapa" placeholder="Buscar calle, colonia o Metro (ej. Copilco)..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); buscarLugarMapa(); }">
+                            <button type="button" class="btn btn-navy" onclick="buscarLugarMapa()">Buscar</button>
+                            <button type="button" id="btnGpsMapa" class="btn btn-gps" onclick="usarUbicacionActual()">📍 Mi ubicación</button>
+                        </div>
+                        <ul id="listaResultadosMapa" class="resultados-lista"></ul>
+
+                        <div class="filter-chips">
+                            <button type="button" class="chip-toggle active" data-layer="robos" onclick="alternarCapa('robos', this)">Calor Robos</button>
+                            <button type="button" class="chip-toggle active" data-layer="accidentes" onclick="alternarCapa('accidentes', this)">Calor Accidentes</button>
+                            <button type="button" class="chip-toggle" data-layer="ciclovias" onclick="alternarCapa('ciclovias', this)">Ciclovías</button>
+                            <button type="button" class="chip-toggle" data-layer="biciestacionamientos" onclick="alternarCapa('biciestacionamientos', this)">Biciestacionamientos</button>
+                        </div>
+                    </div>
+
+                    <div id="map"></div>
+
+                    <div class="map-legend">
+                        <span class="legend-item"><span class="dot" style="background: var(--color-robo);"></span>Robo</span>
+                        <span class="legend-item"><span class="dot" style="background: var(--color-intento);"></span>Intento</span>
+                        <span class="legend-item"><span class="dot" style="background: var(--color-accidente);"></span>Accidente</span>
+                        <span class="legend-item"><span class="dot" style="background: var(--color-ciclovia);"></span>Ciclovía</span>
+                    </div>
+                </div>
+
+                <div id="barraFiltroCiclovias" style="display: none; align-items: center; gap: 10px; flex-wrap: wrap; background: #ecfdf5; border: 1px solid #6ee7b7; padding: 10px 14px; border-radius: var(--radius-sm); margin-top: 12px; font-size: 13px;">
+                    <label for="filtroFuenteCiclovias" style="margin: 0; color: #065f46;">Fuente de vías ciclables:</label>
+                    <select id="filtroFuenteCiclovias" onchange="aplicarFiltroCiclovias()" style="width: auto; min-height: 36px; padding: 6px 10px; background: #ffffff;">
+                        <option value="todas">Todas las vías (CDMX + OSM)</option>
+                        <option value="cdmx">Solo CDMX oficial</option>
+                        <option value="osm">Solo OpenStreetMap (OSM)</option>
+                    </select>
+                </div>
             </div>
-            <input type="hidden" id="fecha_hora" name="fecha_hora">
+
+            <!-- COLUMNA DERECHA: FORMULARIO GUIADO -->
+            <section class="card" id="panelReporte">
+                <h2 style="font-size: 20px; margin-bottom: 4px;">Reportar incidente</h2>
+                <p style="font-size: 13px; color: var(--text-muted); margin-top: 0; margin-bottom: 16px;">
+                    Ayuda a otros ciclistas a prevenir robos y puntos peligrosos.
+                </p>
+
+                <form id="formReporte" action="/reportar" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" id="latitud" name="latitud" required>
+                    <input type="hidden" id="longitud" name="longitud" required>
+                    <input type="hidden" id="alcaldia" name="alcaldia">
+                    <input type="hidden" id="colonia" name="colonia">
+                    <input type="hidden" name="form_ts" value="{{ form_ts }}">
+
+                    <div class="campo-verificacion" aria-hidden="true">
+                        <label for="website_url">No llenar este campo:</label>
+                        <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off">
+                    </div>
+
+                    <div id="estadoUbicacion" class="location-status">
+                        <span>📍</span>
+                        <span id="ubicacion_text">Paso 1: Haz clic en el mapa o usa tu GPS</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Paso 2: Tipo de incidente</label>
+                        <input type="hidden" id="tipo_siniestro" name="tipo_siniestro" required>
+                        <div class="incident-cards">
+                            <button type="button" class="incident-card-btn" data-val="Robo" onclick="seleccionarTipo('Robo')">
+                                <span class="icon-lg">🔒</span>
+                                <span>Robo</span>
+                            </button>
+                            <button type="button" class="incident-card-btn" data-val="Intento de robo" onclick="seleccionarTipo('Intento de robo')">
+                                <span class="icon-lg">⚠️</span>
+                                <span>Intento</span>
+                            </button>
+                            <button type="button" class="incident-card-btn" data-val="Accidente" onclick="seleccionarTipo('Accidente')">
+                                <span class="icon-lg">💥</span>
+                                <span>Accidente</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px;">
+                        <div class="form-group">
+                            <label for="modelo_bici">Modelo de bicicleta</label>
+                            <input type="text" id="modelo_bici" name="modelo_bici" placeholder="Ej. Giant Talon 4..." required>
+                        </div>
+                        <div class="form-group">
+                            <label for="valor">Valor aprox. (MXN)</label>
+                            <input type="number" id="valor" name="valor" placeholder="Opcional" min="0" step="100">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Fecha y hora del suceso</label>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <input type="date" id="fecha_input" required>
+                            <input type="time" id="hora_input" required>
+                        </div>
+                        <input type="hidden" id="fecha_hora" name="fecha_hora">
+                    </div>
+
+                    <div id="campos_robo" class="hidden">
+                        <div class="form-group">
+                            <label for="tipo_candado">Tipo de candado vulnerado</label>
+                            <select id="tipo_candado" name="tipo_candado">
+                                <option value="">Selecciona una opción...</option>
+                                <option value="Candado U de llave">Candado U de llave (U-Lock)</option>
+                                <option value="Candado U de combinación">Candado U de combinación</option>
+                                <option value="Cadena de eslabones (de marca reconocida)">Cadena de eslabones (marca reconocida)</option>
+                                <option value="Eslabones (genérica, no hecha para bicis)">Cadena genérica (ferretería)</option>
+                                <option value="Candado de cable de combinación">Candado de cable / chicote</option>
+                                <option value="Candado electrónico">Candado electrónico / plegable</option>
+                                <option value="Sin candado">Sin candado (Asalto o descuido)</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="metodo_aseguramiento">Método de aseguramiento</label>
+                            <select id="metodo_aseguramiento" name="metodo_aseguramiento">
+                                <option value="">Selecciona cómo estaba amarrada...</option>
+                                <option value="Solo cuadro">Solo cuadro al poste/biciestacionamiento</option>
+                                <option value="Cuadro y llanta trasera">Cuadro + llanta trasera</option>
+                                <option value="Cuadro y llanta delantera">Cuadro + llanta delantera</option>
+                                <option value="Cuadro y ambas llantas">Cuadro + ambas llantas</option>
+                                <option value="Solo una llanta">Solo una llanta</option>
+                                <option value="No estaba amarrada">No estaba amarrada (Asalto / en movimiento)</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="campos_accidente" class="hidden">
+                        <div class="form-group">
+                            <label for="tipo_accidente">Tipo de accidente</label>
+                            <select id="tipo_accidente" name="tipo_accidente">
+                                <option value="Colisión con vehículo">Colisión con vehículo motorizado</option>
+                                <option value="Colisión ciclista-ciclista o peatón">Colisión ciclista-ciclista o peatón</option>
+                                <option value="Caída por bache/infraestructura">Caída por bache / mala infraestructura</option>
+                                <option value="Puertazo">Puertazo</option>
+                                <option value="Atropellamiento">Atropellamiento</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="gravedad">Gravedad del incidente</label>
+                            <select id="gravedad" name="gravedad">
+                                <option value="Leve">Leve (Susto, sin daños)</option>
+                                <option value="Solo daños materiales">Solo daños materiales a la bici</option>
+                                <option value="Lesiones médicas">Lesiones físicas moderadas</option>
+                                <option value="Grave">Grave (Hospitalización)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="comentarios">Detalles adicionales (opcional)</label>
+                        <textarea id="comentarios" name="comentarios" rows="2" placeholder="Ej. Cortaron el candado con cizallas o el carril estaba bloqueado..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evidencia">Foto de evidencia (opcional, máx. 5 MB)</label>
+                        <label for="evidencia" class="upload-box">
+                            <span id="uploadLabelText" style="font-size: 13px; color: var(--text-muted);">📷 Toca para seleccionar JPG, PNG o WEBP</span>
+                            <img id="previewEvidencia" class="upload-preview" alt="Vista previa de evidencia">
+                        </label>
+                        <input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="mostrarPreviewFoto(this)">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Publicar reporte en el mapa</button>
+                </form>
+            </section>
         </div>
 
-        <div id="campos_robo" class="hidden">
-            <div class="form-group">
-                <label for="tipo_candado">Tipo de Candado vulnerado:</label>
-                <select id="tipo_candado" name="tipo_candado">
-                    <option value="">Selecciona una opción...</option>
-                    <option value="Candado U de llave">Candado U de llave (U-Lock)</option>
-                    <option value="Candado U de combinación">Candado U de combinación</option>
-                    <option value="Cadena de eslabones (de marca reconocida)">Cadena de eslabones (de marca reconocida)</option>
-                    <option value="Eslabones (genérica, no hecha para bicis)">Cadena genérica (ferretería)</option>
-                    <option value="Candado de cable de combinación">Candado de cable / chicote</option>
-                    <option value="Candado electrónico">Candado electrónico / plegable</option>
-                    <option value="Sin candado">Sin candado (Asalto o descuido)</option>
-                    <option value="Otro">Otro</option>
-                </select>
+        <section class="feed-section">
+            <h2 style="font-size: 20px; margin-bottom: 14px;">Relatos recientes de la comunidad</h2>
+            <div id="lista_comentarios" class="feed-grid">
+                <div class="skeleton"></div>
+                <div class="skeleton"></div>
+                <div class="skeleton"></div>
             </div>
+        </section>
+    </main>
 
-            <div class="form-group">
-                <label for="metodo_aseguramiento">Método de aseguramiento de la bici:</label>
-                <select id="metodo_aseguramiento" name="metodo_aseguramiento">
-                    <option value="">Selecciona cómo estaba amarrada...</option>
-                    <option value="Solo cuadro">Solo cuadro al poste/biciestacionamiento</option>
-                    <option value="Cuadro y llanta trasera">Cuadro + llanta trasera</option>
-                    <option value="Cuadro y llanta delantera">Cuadro + llanta delantera</option>
-                    <option value="Cuadro y ambas llantas">Cuadro + ambas llantas</option>
-                    <option value="Solo una llanta">Solo una llanta</option>
-                    <option value="No estaba amarrada">No estaba amarrada (Asalto / en movimiento)</option>
-                    <option value="Otro">Otro</option>
-                </select>
-            </div>
-        </div>
-
-        <div id="campos_accidente" class="hidden">
-            <div class="form-group">
-                <label for="tipo_accidente">Tipo de Accidente:</label>
-                <select id="tipo_accidente" name="tipo_accidente">
-                    <option value="Colisión con vehículo">Colisión con vehículo motorizado</option>
-                    <option value="Colisión ciclista-ciclista o peatón">Colisión ciclista-ciclista o peatón</option>
-                    <option value="Caída por bache/infraestructura">Caída por bache / mala infraestructura</option>
-                    <option value="Puertazo">Puertazo</option>
-                    <option value="Atropellamiento">Atropellamiento</option>
-                    <option value="Otro">Otro</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="gravedad">Gravedad del incidente:</label>
-                <select id="gravedad" name="gravedad">
-                    <option value="Leve">Leve (Susto, sin daños)</option>
-                    <option value="Solo daños materiales">Solo daños materiales a la bici</option>
-                    <option value="Lesiones médicas">Lesiones físicas moderadas</option>
-                    <option value="Grave">Grave (Hospitalización)</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label for="comentarios">Comentarios o detalles adicionales (Opcional):</label>
-            <textarea id="comentarios" name="comentarios" rows="3" placeholder="Ej. Cortaron el candado con cizallas frente al metro, o el carril estaba bloqueado por obra..."></textarea>
-        </div>
-
-        <div class="form-group">
-            <label for="evidencia">📷 Foto de evidencia (Opcional, JPG/PNG/WEBP máx. 5 MB):</label>
-            <input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,image/webp"
-                   style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background-color: #f8fafc; box-sizing: border-box;">
-        </div>
-
-        <button type="submit">Guardar Reporte en el Mapa</button>
-    </form>
-
-    <section class="feed-section">
-        <h2>💬 Relatos Recientes de la Comunidad</h2>
-        <div id="lista_comentarios">
-            <p style="color: #64748b;">Cargando reportes recientes...</p>
-        </div>
-    </section>
-
- 
+    <nav class="mobile-tabbar">
+        <a href="/" class="mobile-tab active"><span>🗺️</span>Mapa</a>
+        <a href="/estadisticas" class="mobile-tab"><span>📊</span>Estadísticas</a>
+        <a href="/alertas" class="mobile-tab"><span>🔔</span>Alertas</a>
+    </nav>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
     <script>
+        function mostrarToast(mensaje, tipo = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${tipo}`;
+            toast.textContent = mensaje;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4200);
+        }
+
+        function mostrarPreviewFoto(input) {
+            const preview = document.getElementById('previewEvidencia');
+            const label = document.getElementById('uploadLabelText');
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                if (file.size > 5 * 1024 * 1024) {
+                    mostrarToast('La imagen supera el límite de 5 MB.', 'error');
+                    input.value = '';
+                    preview.style.display = 'none';
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                    label.textContent = file.name;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function seleccionarTipo(valor) {
+            document.getElementById('tipo_siniestro').value = valor;
+            document.querySelectorAll('.incident-card-btn').forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.val === valor);
+            });
+            const esRobo = (valor === 'Robo' || valor === 'Intento de robo');
+            document.getElementById('campos_robo').classList.toggle('hidden', !esRobo);
+            document.getElementById('campos_accidente').classList.toggle('hidden', valor !== 'Accidente');
+        }
+
         var datosCicloviasCache = null;
         var capaCicloviasGeoJson = null;
         var capaCiclovias = L.layerGroup();
+        var capaBiciestacionamientos = L.layerGroup();
+        var capaRobos = null;
+        var capaAccidentes = null;
+        var cicloviasCargadas = false;
+        var biciestacionamientosCargados = false;
 
-function estiloTramoCiclovia(feature) {
-    const p = feature.properties || {};
-    const tipo = (p.TIPO_IC || '').toLowerCase();
-    const esConfinada = tipo.includes('ciclovía') || tipo.includes('ciclovia') || tipo.includes('confinad');
-    return {
-        color: esConfinada ? '#059669' : '#10B981',
-        weight: esConfinada ? 4 : 3,
-        opacity: 0.85,
-        dashArray: esConfinada ? null : '6, 6'
-    };
-}
-
-function configurarPopupCiclovia(feature, layer) {
-    const p = feature.properties || {};
-    const nombre = p.NOMBRE || p.VIALIDAD || 'Infraestructura ciclista';
-    const tipo = p.TIPO_IC || 'Vía ciclista';
-    const alcaldia = p.ALCALDIA || '';
-    const longitud = p.LONG_KM ? `${Number(p.LONG_KM).toFixed(2)} km` : '';
-    const fuente = p.FUENTE === 'OSM' ? 'OpenStreetMap' : 'Datos Abiertos CDMX';
-    layer.bindPopup(`
-        <div class="popup-siniestro">
-            <strong style="color:#059669;">🚴 ${nombre}</strong>
-            <p><strong>Tipo:</strong> ${tipo}</p>
-            ${alcaldia ? `<p><strong>Alcaldía:</strong> ${alcaldia}</p>` : ''}
-            ${longitud ? `<p><strong>Longitud:</strong> ${longitud}</p>` : ''}
-            <p><strong>Fuente:</strong> ${fuente}</p>
-        </div>
-    `);
-}
-
-function aplicarFiltroCiclovias() {
-    if (!datosCicloviasCache) return;
-
-    const modo = document.getElementById('filtroFuenteCiclovias').value;
-    const featuresFiltradas = (datosCicloviasCache.features || []).filter(feat => {
-        const fuente = (feat.properties && feat.properties.FUENTE) || 'CDMX';
-        if (modo === 'cdmx') return fuente !== 'OSM';
-        if (modo === 'osm') return fuente === 'OSM';
-        return true;
-    });
-
-    if (capaCicloviasGeoJson) {
-        capaCiclovias.removeLayer(capaCicloviasGeoJson);
-    }
-
-    capaCicloviasGeoJson = L.geoJSON(
-        { type: 'FeatureCollection', features: featuresFiltradas },
-        {
-            style: estiloTramoCiclovia,
-            onEachFeature: configurarPopupCiclovia
+        function estiloTramoCiclovia(feature) {
+            const p = feature.properties || {};
+            const tipo = (p.TIPO_IC || '').toLowerCase();
+            const esConfinada = tipo.includes('ciclovía') || tipo.includes('ciclovia') || tipo.includes('confinad');
+            return {
+                color: esConfinada ? '#059669' : '#10B981',
+                weight: esConfinada ? 4 : 3,
+                opacity: 0.85,
+                dashArray: esConfinada ? null : '6, 6'
+            };
         }
-    ).addTo(capaCiclovias);
-}
-        var map = L.map('map').setView([19.432608, -99.133208], 13);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        function configurarPopupCiclovia(feature, layer) {
+            const p = feature.properties || {};
+            const nombre = p.NOMBRE || p.VIALIDAD || 'Infraestructura ciclista';
+            const tipo = p.TIPO_IC || 'Vía ciclista';
+            const alcaldia = p.ALCALDIA || '';
+            const longitud = p.LONG_KM ? `${Number(p.LONG_KM).toFixed(2)} km` : '';
+            const fuente = p.FUENTE === 'OSM' ? 'OpenStreetMap' : 'Datos Abiertos CDMX';
+            layer.bindPopup(`
+                <div class="popup-siniestro">
+                    <strong style="color:#059669;">${nombre}</strong>
+                    <p><strong>Tipo:</strong> ${tipo}</p>
+                    ${alcaldia ? `<p><strong>Alcaldía:</strong> ${alcaldia}</p>` : ''}
+                    ${longitud ? `<p><strong>Longitud:</strong> ${longitud}</p>` : ''}
+                    <p><strong>Fuente:</strong> ${fuente}</p>
+                </div>
+            `);
+        }
+
+        function aplicarFiltroCiclovias() {
+            if (!datosCicloviasCache) return;
+            const modo = document.getElementById('filtroFuenteCiclovias').value;
+            const featuresFiltradas = (datosCicloviasCache.features || []).filter(feat => {
+                const fuente = (feat.properties && feat.properties.FUENTE) || 'CDMX';
+                if (modo === 'cdmx') return fuente !== 'OSM';
+                if (modo === 'osm') return fuente === 'OSM';
+                return true;
+            });
+
+            if (capaCicloviasGeoJson) capaCiclovias.removeLayer(capaCicloviasGeoJson);
+            capaCicloviasGeoJson = L.geoJSON(
+                { type: 'FeatureCollection', features: featuresFiltradas },
+                { style: estiloTramoCiclovia, onEachFeature: configurarPopupCiclovia }
+            ).addTo(capaCiclovias);
+        }
+
+        var map = L.map('map', { zoomControl: false }).setView([19.432608, -99.133208], 13);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // Mapa base CARTO Positron (limpio para resaltar marcadores y ciclovías)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
         }).addTo(map);
 
         var marker;
-
-        
+        let indiceRiesgoCache = { alcaldias: [], colonias: [] };
 
         function usarUbicacionActual() {
             const btn = document.getElementById('btnGpsMapa');
             if (!navigator.geolocation) {
-                alert('Tu navegador no soporta geolocalización GPS.');
+                mostrarToast('Tu navegador no soporta geolocalización GPS.', 'error');
                 return;
             }
-
             const textoOriginal = btn.textContent;
             btn.textContent = '⏳ Ubicando...';
             btn.disabled = true;
 
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    const lat = pos.coords.latitude;
-                    const lng = pos.coords.longitude;
                     document.getElementById('listaResultadosMapa').style.display = 'none';
-                    map.setView([lat, lng], 16);
-                    colocarPinYConsultarZona(lat, lng);
+                    map.setView([pos.coords.latitude, pos.coords.longitude], 16);
+                    colocarPinYConsultarZona(pos.coords.latitude, pos.coords.longitude);
                     btn.textContent = textoOriginal;
                     btn.disabled = false;
                 },
-                (err) => {
+                () => {
                     btn.textContent = textoOriginal;
                     btn.disabled = false;
-                    alert('No se pudo obtener tu ubicación. Verifica los permisos de GPS en tu navegador.');
-                    console.error('Error GPS:', err);
+                    mostrarToast('No se pudo obtener tu ubicación. Revisa los permisos de GPS.', 'error');
                 },
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
@@ -540,26 +391,27 @@ function aplicarFiltroCiclovias() {
 
             document.getElementById('latitud').value = lat;
             document.getElementById('longitud').value = lng;
-            document.getElementById('ubicacion_text').innerText = "Buscando zona...";
+            const boxEstado = document.getElementById('estadoUbicacion');
+            boxEstado.classList.add('pinned');
+            document.getElementById('ubicacion_text').innerText = 'Identificando colonia y alcaldía...';
 
             fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
                 .then(response => response.json())
                 .then(data => {
                     var address = data.address || {};
-                    var colonia = address.suburb || address.neighbourhood || address.residential || "Desconocida";
-                    var alcaldia = address.borough || address.municipality || address.county || address.city || "Desconocida";
+                    var colonia = address.suburb || address.neighbourhood || address.residential || 'Desconocida';
+                    var alcaldia = address.borough || address.municipality || address.county || address.city || 'Desconocida';
 
                     document.getElementById('colonia').value = colonia;
                     document.getElementById('alcaldia').value = alcaldia;
 
                     const infoZona = indiceRiesgoCache.colonias.find(c => c.colonia.toLowerCase() === colonia.toLowerCase())
                                   || indiceRiesgoCache.alcaldias.find(a => a.zona.toLowerCase() === alcaldia.toLowerCase());
-                    const etiquetaRiesgo = infoZona ? `  |  Índice de Riesgo: ${infoZona.score}/10 (${infoZona.nivel})` : '';
-                    document.getElementById('ubicacion_text').innerText = `${colonia}, ${alcaldia}${etiquetaRiesgo}`;
+                    const etiquetaRiesgo = infoZona ? ` · Riesgo ${infoZona.score}/10 (${infoZona.nivel})` : '';
+                    document.getElementById('ubicacion_text').innerText = `Ubicación fijada: ${colonia}, ${alcaldia}${etiquetaRiesgo}`;
                 })
-                .catch(error => {
-                    console.error("Error obteniendo ubicación:", error);
-                    document.getElementById('ubicacion_text').innerText = "Ubicación manual activada";
+                .catch(() => {
+                    document.getElementById('ubicacion_text').innerText = `Ubicación fijada (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
                 });
         }
 
@@ -569,7 +421,7 @@ function aplicarFiltroCiclovias() {
             if (!query) return;
 
             lista.style.display = 'block';
-            lista.innerHTML = '<li style="color: #64748b;">Buscando ubicaciones en CDMX...</li>';
+            lista.innerHTML = '<li style="color: var(--text-muted);">Buscando ubicaciones en CDMX...</li>';
 
             const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&viewbox=-99.45,19.65,-98.85,19.10&bounded=1&limit=5`;
 
@@ -579,16 +431,15 @@ function aplicarFiltroCiclovias() {
                     lista.innerHTML = '';
                     if (resultados.length === 0) {
                         const li = document.createElement('li');
-                        li.style.color = '#b91c1c';
-                        li.textContent = 'No se encontraron coincidencias. Intenta con otra referencia o haz clic en el mapa.';
+                        li.style.color = '#991b1b';
+                        li.textContent = 'Sin coincidencias. Intenta otra referencia o haz clic en el mapa.';
                         lista.appendChild(li);
                         return;
                     }
-
                     resultados.forEach(item => {
                         const li = document.createElement('li');
                         const nombreCorto = item.display_name.split(',').slice(0, 3).join(',');
-                        li.textContent = '📍 ' + nombreCorto;
+                        li.textContent = nombreCorto;
                         li.onclick = () => {
                             lista.style.display = 'none';
                             const lat = parseFloat(item.lat);
@@ -600,7 +451,7 @@ function aplicarFiltroCiclovias() {
                     });
                 })
                 .catch(() => {
-                    lista.innerHTML = '<li style="color: #b91c1c;">Error al consultar el buscador.</li>';
+                    lista.innerHTML = '<li style="color: #991b1b;">Error al consultar el buscador.</li>';
                 });
         }
 
@@ -608,13 +459,6 @@ function aplicarFiltroCiclovias() {
             document.getElementById('listaResultadosMapa').style.display = 'none';
             colocarPinYConsultarZona(e.latlng.lat, e.latlng.lng);
         });
-
-        function toggleCampos() {
-            var tipo = document.getElementById('tipo_siniestro').value;
-            var esRobo = (tipo === 'Robo' || tipo === 'Intento de robo');
-            document.getElementById('campos_robo').className = esRobo ? '' : 'hidden';
-            document.getElementById('campos_accidente').className = (tipo === 'Accidente') ? '' : 'hidden';
-        }
 
         function obtenerIconoSiniestro(tipo) {
             let clase = 'pin-accidente';
@@ -624,9 +468,9 @@ function aplicarFiltroCiclovias() {
             return L.divIcon({
                 className: '',
                 html: `<div class="pin-siniestro ${clase}"></div>`,
-                iconSize: [21, 21],
-                iconAnchor: [10, 10],
-                popupAnchor: [0, -10]
+                iconSize: [18, 18],
+                iconAnchor: [9, 9],
+                popupAnchor: [0, -9]
             });
         }
 
@@ -635,7 +479,7 @@ function aplicarFiltroCiclovias() {
             contenedor.className = 'popup-siniestro';
 
             const titulo = document.createElement('div');
-            titulo.style.marginBottom = '6px';
+            titulo.style.marginBottom = '8px';
             const badge = document.createElement('span');
             badge.className = 'badge';
             badge.textContent = d.tipo;
@@ -656,17 +500,17 @@ function aplicarFiltroCiclovias() {
             };
 
             const zona = [d.colonia, d.alcaldia].filter(Boolean).join(', ');
-            agregarLinea('📍 Zona', zona);
-            agregarLinea('🕒 Fecha', d.fecha_hora);
-            agregarLinea('🚲 Bici', d.modelo);
-            if (d.valor) agregarLinea('💰 Valor', '$' + Number(d.valor).toLocaleString('es-MX') + ' MXN');
+            agregarLinea('Zona', zona);
+            agregarLinea('Fecha', d.fecha_hora);
+            agregarLinea('Bicicleta', d.modelo);
+            if (d.valor) agregarLinea('Valor', '$' + Number(d.valor).toLocaleString('es-MX') + ' MXN');
 
             if (d.tipo === 'Robo' || d.tipo === 'Intento de robo') {
-                agregarLinea('🔒 Candado', d.candado);
-                agregarLinea('🔗 Amarre', d.aseguramiento);
+                agregarLinea('Candado', d.candado);
+                agregarLinea('Amarre', d.aseguramiento);
             } else {
-                agregarLinea('⚠️ Tipo', d.tipo_accidente);
-                agregarLinea('🏥 Gravedad', d.gravedad);
+                agregarLinea('Tipo', d.tipo_accidente);
+                agregarLinea('Gravedad', d.gravedad);
             }
 
             if (d.comentarios && d.comentarios.trim() !== '') {
@@ -686,7 +530,7 @@ function aplicarFiltroCiclovias() {
                 img.src = d.imagen;
                 img.alt = 'Evidencia del incidente';
                 img.loading = 'lazy';
-                img.style.cssText = 'width: 100%; max-height: 160px; object-fit: cover; border-radius: 6px; margin-top: 8px; display: block;';
+                img.style.cssText = 'width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; margin-top: 8px; display: block;';
 
                 enlaceImg.appendChild(img);
                 contenedor.appendChild(enlaceImg);
@@ -695,158 +539,149 @@ function aplicarFiltroCiclovias() {
             return contenedor;
         }
 
-        fetch('/api/siniestros')
-            .then(response => response.json())
-            .then(data => {
-                var calorRobos = data
-                    .filter(d => d.tipo === 'Robo' || d.tipo === 'Intento de robo')
-                    .map(d => [d.lat, d.lng, d.tipo === 'Robo' ? 1 : 0.7]);
-                
-                var calorAccidentes = data
-                    .filter(d => d.tipo === 'Accidente')
-                    .map(d => [d.lat, d.lng, 1]);
+        function alternarCapa(nombre, btn) {
+            btn.classList.toggle('active');
+            const activo = btn.classList.contains('active');
 
-                var capaRobos = L.heatLayer(calorRobos, {
-                    radius: 25, blur: 15, maxZoom: 15,
-                    gradient: {0.3: '#fca5a5', 0.65: '#ef4444', 1: '#991b1b'}
-                });
-
-                var capaAccidentes = L.heatLayer(calorAccidentes, {
-                    radius: 25, blur: 15, maxZoom: 15,
-                    gradient: {0.3: '#7dd3fc', 0.65: '#0284c7', 1: '#1e3a8a'}
-                });
-
-                var capaPines = L.markerClusterGroup({
-                    chunkedLoading: true,
-                    maxClusterRadius: 50
-                });
-
-                data.forEach(d => {
-                    if (d.lat && d.lng) {
-                        const pin = L.marker([d.lat, d.lng], {
-                            icon: obtenerIconoSiniestro(d.tipo)
-                        });
-                        pin.bindPopup(() => crearPopupSiniestro(d));
-                        capaPines.addLayer(pin);
+            if (nombre === 'robos' && capaRobos) {
+                activo ? capaRobos.addTo(map) : map.removeLayer(capaRobos);
+            } else if (nombre === 'accidentes' && capaAccidentes) {
+                activo ? capaAccidentes.addTo(map) : map.removeLayer(capaAccidentes);
+            } else if (nombre === 'ciclovias') {
+                if (activo) {
+                    capaCiclovias.addTo(map);
+                    document.getElementById('barraFiltroCiclovias').style.display = 'flex';
+                    if (!cicloviasCargadas) {
+                        cicloviasCargadas = true;
+                        fetch('/static/data/ciclovias_cdmx.geojson')
+                            .then(res => res.json())
+                            .then(geojson => { datosCicloviasCache = geojson; aplicarFiltroCiclovias(); })
+                            .catch(() => {
+                                cicloviasCargadas = false;
+                                btn.classList.remove('active');
+                                mostrarToast('No se pudo cargar la capa de ciclovías.', 'error');
+                            });
                     }
-                });
-
-                capaRobos.addTo(map);
-                capaAccidentes.addTo(map);
-                capaPines.addTo(map);
-
-                // Capas opcionales de infraestructura ciclista (carga bajo demanda)
-                
-                var capaBiciestacionamientos = L.layerGroup();
-                var cicloviasCargadas = false;
-                var biciestacionamientosCargados = false;
-
-                var filtros = {
-                    "🚨 Robos e Intentos (Rojo)": capaRobos,
-                    "⚠️ Accidentes Viales (Azul)": capaAccidentes,
-                    "🚴 Ciclovías CDMX (Verde)": capaCiclovias,
-                    "🅿️ Biciestacionamientos": capaBiciestacionamientos
-                };
-
-                L.control.layers(null, filtros, { collapsed: false, position: 'topright' }).addTo(map);
-
-                map.on('overlayadd', function(e) {
-                    if (e.layer === capaCiclovias) {
-                        document.getElementById('barraFiltroCiclovias').style.display = 'flex';
-                        if (!cicloviasCargadas) {
-                            cicloviasCargadas = true;
-                            fetch('/static/data/ciclovias_cdmx.geojson')
-                                .then(res => {
-                                    if (!res.ok) throw new Error('Archivo de ciclovías no encontrado');
-                                    return res.json();
-                                })
-                                .then(geojson => {
-                                    datosCicloviasCache = geojson;
-                                    aplicarFiltroCiclovias();
-                                })
-                               .catch(err => {
-                                        cicloviasCargadas = false;
-                                        document.getElementById('barraFiltroCiclovias').style.display = 'none';
-                                        map.removeLayer(capaCiclovias);
-                                        alert('Error al cargar ciclovias_cdmx.geojson: ' + (err.message || err));
-                                        console.error(err);
-                                    });
-                        } else {
-                            aplicarFiltroCiclovias();
-                        }
-                    }
-
-                    if (e.layer === capaBiciestacionamientos && !biciestacionamientosCargados) {
+                } else {
+                    map.removeLayer(capaCiclovias);
+                    document.getElementById('barraFiltroCiclovias').style.display = 'none';
+                }
+            } else if (nombre === 'biciestacionamientos') {
+                if (activo) {
+                    capaBiciestacionamientos.addTo(map);
+                    if (!biciestacionamientosCargados) {
                         biciestacionamientosCargados = true;
                         fetch('/static/data/biciestacionamientos_cdmx.geojson')
-                            .then(res => {
-                                if (!res.ok) throw new Error('Archivo de biciestacionamientos no encontrado');
-                                return res.json();
-                            })
+                            .then(res => res.json())
                             .then(geojson => {
                                 L.geoJSON(geojson, {
-                                    pointToLayer: function(feature, latlng) {
-                                        return L.marker(latlng, {
-                                            icon: L.divIcon({
-                                                className: '',
-                                                html: '<div class="pin-biciestacionamiento">P</div>',
-                                                iconSize: [22, 22],
-                                                iconAnchor: [11, 11],
-                                                popupAnchor: [0, -11]
-                                            })
-                                        });
-                                    },
-                                    onEachFeature: function(feature, layer) {
+                                    pointToLayer: (f, latlng) => L.marker(latlng, {
+                                        icon: L.divIcon({
+                                            className: '',
+                                            html: '<div class="pin-biciestacionamiento">P</div>',
+                                            iconSize: [24, 24],
+                                            iconAnchor: [12, 12]
+                                        })
+                                    }),
+                                    onEachFeature: (feature, layer) => {
                                         const p = feature.properties || {};
-                                        const nombre = p.NOMBRE || 'Biciestacionamiento CDMX';
-                                        const sistema = p.SISTEMA || '';
-                                        const capacidad = p.CAPACIDAD ? `${p.CAPACIDAD} bicis` : '';
-                                        const ubicacion = p.UBICACION || '';
-                                        const alcaldia = p.ALCALDIA || '';
-                                        const operacion = p.OPERACION || '';
                                         layer.bindPopup(`
                                             <div class="popup-siniestro">
-                                                <strong style="color:#059669;">🅿️ ${nombre}</strong>
-                                                ${sistema ? `<p><strong>Tipo:</strong> ${sistema}</p>` : ''}
-                                                ${capacidad ? `<p><strong>Capacidad:</strong> ${capacidad}</p>` : ''}
-                                                ${ubicacion ? `<p><strong>Ubicación:</strong> ${ubicacion}${alcaldia ? ` (${alcaldia})` : ''}</p>` : ''}
-                                                ${operacion ? `<p><strong>Estado:</strong> ${operacion}</p>` : ''}
+                                                <strong style="color:#059669;">${p.NOMBRE || 'Biciestacionamiento'}</strong>
+                                                ${p.SISTEMA ? `<p><strong>Tipo:</strong> ${p.SISTEMA}</p>` : ''}
+                                                ${p.CAPACIDAD ? `<p><strong>Capacidad:</strong> ${p.CAPACIDAD} bicis</p>` : ''}
+                                                ${p.UBICACION ? `<p><strong>Ubicación:</strong> ${p.UBICACION}</p>` : ''}
                                             </div>
                                         `);
                                     }
                                 }).addTo(capaBiciestacionamientos);
                             })
-                            .catch(err => {
+                            .catch(() => {
                                 biciestacionamientosCargados = false;
-                                map.removeLayer(capaBiciestacionamientos);
-                                alert('Aún no se ha cargado el archivo biciestacionamientos_cdmx.geojson en el servidor.');
-                                console.error(err);
+                                btn.classList.remove('active');
+                                mostrarToast('No se pudo cargar la capa de biciestacionamientos.', 'error');
                             });
                     }
-                });
+                } else {
+                    map.removeLayer(capaBiciestacionamientos);
+                }
+            }
+        }
 
-                map.on('overlayremove', function(e) {
-                    if (e.layer === capaCiclovias) {
-                        document.getElementById('barraFiltroCiclovias').style.display = 'none';
+        fetch('/api/siniestros')
+            .then(response => response.json())
+            .then(data => {
+                // KPI rápido superior
+                const conteoAlc = {};
+                data.forEach(d => {
+                    if (d.alcaldia && d.alcaldia !== 'Desconocida') {
+                        conteoAlc[d.alcaldia] = (conteoAlc[d.alcaldia] || 0) + 1;
                     }
                 });
-            })
-            .catch(error => console.error("Error cargando los datos:", error));
+                const topAlc = Object.entries(conteoAlc).sort((a, b) => b[1] - a[1])[0];
+                document.getElementById('resumenRapidoMapa').textContent = topAlc
+                    ? `${data.length} reportes registrados · Mayor incidencia en ${topAlc[0]} (${topAlc[1]})`
+                    : `${data.length} reportes registrados en CDMX`;
 
-        document.querySelector('form').addEventListener('submit', function(e) {
+                var calorRobos = data
+                    .filter(d => d.tipo === 'Robo' || d.tipo === 'Intento de robo')
+                    .map(d => [d.lat, d.lng, d.tipo === 'Robo' ? 1 : 0.7]);
+
+                var calorAccidentes = data
+                    .filter(d => d.tipo === 'Accidente')
+                    .map(d => [d.lat, d.lng, 1]);
+
+                capaRobos = L.heatLayer(calorRobos, {
+                    radius: 25, blur: 15, maxZoom: 15,
+                    gradient: {0.3: '#fca5a5', 0.65: '#ef4444', 1: '#991b1b'}
+                }).addTo(map);
+
+                capaAccidentes = L.heatLayer(calorAccidentes, {
+                    radius: 25, blur: 15, maxZoom: 15,
+                    gradient: {0.3: '#7dd3fc', 0.65: '#0284c7', 1: '#1e3a8a'}
+                }).addTo(map);
+
+                var capaPines = L.markerClusterGroup({
+                    chunkedLoading: true,
+                    maxClusterRadius: 48,
+                    iconCreateFunction: function(cluster) {
+                        return L.divIcon({
+                            html: `<div class="cluster-custom" style="width:36px;height:36px;">${cluster.getChildCount()}</div>`,
+                            className: '',
+                            iconSize: [36, 36]
+                        });
+                    }
+                });
+
+                data.forEach(d => {
+                    if (d.lat && d.lng) {
+                        const pin = L.marker([d.lat, d.lng], { icon: obtenerIconoSiniestro(d.tipo) });
+                        pin.bindPopup(() => crearPopupSiniestro(d));
+                        capaPines.addLayer(pin);
+                    }
+                });
+
+                capaPines.addTo(map);
+            })
+            .catch(() => mostrarToast('No se pudieron cargar los reportes del mapa.', 'error'));
+
+        document.getElementById('formReporte').addEventListener('submit', function(e) {
             var fecha = document.getElementById('fecha_input').value;
             var hora = document.getElementById('hora_input').value;
             document.getElementById('fecha_hora').value = fecha + ' ' + hora;
 
-            var lat = document.getElementById('latitud').value;
-            if (!lat) {
-                e.preventDefault(); 
-                alert("⚠️ ¡Falta la ubicación! Por favor, haz clic en el mapa para colocar el pin en el lugar del incidente antes de enviar.");
-                window.scrollTo({ top: document.getElementById('map').offsetTop, behavior: 'smooth' });
+            if (!document.getElementById('latitud').value) {
+                e.preventDefault();
+                mostrarToast('Falta la ubicación: haz clic en el mapa o usa GPS antes de guardar.', 'error');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+            if (!document.getElementById('tipo_siniestro').value) {
+                e.preventDefault();
+                mostrarToast('Selecciona si fue Robo, Intento o Accidente.', 'error');
             }
         });
 
-        // 7. CARGAR COMENTARIOS RECIENTES DE LA COMUNIDAD
         fetch('/api/comentarios_recientes')
             .then(response => response.json())
             .then(registros => {
@@ -854,10 +689,7 @@ function aplicarFiltroCiclovias() {
                 contenedor.innerHTML = '';
 
                 if (registros.length === 0) {
-                    const vacio = document.createElement('p');
-                    vacio.style.color = '#64748b';
-                    vacio.textContent = 'Aún no hay reportes con comentarios. ¡Sé el primero en compartir tu experiencia!';
-                    contenedor.appendChild(vacio);
+                    contenedor.innerHTML = '<p style="color: var(--text-muted);">Aún no hay relatos publicados.</p>';
                     return;
                 }
 
@@ -884,7 +716,7 @@ function aplicarFiltroCiclovias() {
                     header.className = 'feed-header';
 
                     const zona = document.createElement('strong');
-                    zona.textContent = `📍 ${item.colonia}, ${item.alcaldia}`;
+                    zona.textContent = `${item.colonia}, ${item.alcaldia}`;
 
                     header.appendChild(zona);
                     header.appendChild(badge);
@@ -895,7 +727,7 @@ function aplicarFiltroCiclovias() {
 
                     const meta = document.createElement('div');
                     meta.className = 'feed-meta';
-                    meta.textContent = `🚲 ${item.modelo}  •  🕒 ${item.fecha_hora || 'Fecha no especificada'}`;
+                    meta.textContent = `${item.modelo} · ${item.fecha_hora || 'Fecha no especificada'}`;
 
                     card.appendChild(header);
                     card.appendChild(body);
@@ -903,21 +735,14 @@ function aplicarFiltroCiclovias() {
                     contenedor.appendChild(card);
                 });
             })
-            .catch(error => {
-                console.error('Error cargando comentarios:', error);
+            .catch(() => {
                 document.getElementById('lista_comentarios').textContent = 'No se pudieron cargar los relatos recientes.';
             });
 
-        // 8. PRECARGA DE ÍNDICE DE RIESGO Y SUSCRIPCIÓN TELEGRAM
-        let indiceRiesgoCache = { alcaldias: [], colonias: [] };
         fetch('/api/indice_riesgo')
             .then(res => res.json())
             .then(data => { indiceRiesgoCache = data; })
             .catch(() => {});
-
-        
     </script>
-
-    
 </body>
 </html>
