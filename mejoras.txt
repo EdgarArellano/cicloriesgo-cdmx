@@ -1,0 +1,25 @@
+Para llevar Cicloriesgo al siguiente nivel funcional y analítico (manteniendo la arquitectura ligera en Flask + SQLite + Leaflet), estas son las mejoras de mayor impacto:
+
+1. Funciones Espaciales y de Ruta en el Mapa (/)
+Evaluador de Riesgo de Ruta (GPX o Punto A → Punto B): Permitir trazar una ruta entre dos puntos o subir un archivo .gpx (de Strava, Komoot o ciclocomputadora) para calcular cuántos siniestros históricos ocurren a menos de 100 metros del trayecto, qué porcentaje de la ruta pasa por zonas de riesgo alto y sugerir horarios más seguros.
+
+Filtros Temporales y de Franja Horaria sobre el Mapa: Agregar un selector rápido encima del mapa para filtrar los pines y el mapa de calor por ventana de tiempo (Últimos 30 días, Últimos 6 meses, Histórico) y por turno (Madrugada, Mañana, Tarde, Noche), ya que los patrones de robo por asalto cambian drásticamente después de las 20:00 hrs frente a los robos de bici estacionada al mediodía.
+
+
+
+2. Calidad de Datos y Confianza Comunitaria
+Confirmación / Validación de Reportes ("A mí también me pasó" / "Zona sigue peligrosa"): Botón de voto de corroboración en el popup de cada pin y en el feed de relatos. Permite ponderar el Índice de Riesgo dando más peso a incidentes confirmados por múltiples usuarios.
+
+Detección de Duplicados Cercanos: Antes de guardar un reporte nuevo, consultar en SQLite si ya existe un incidente del mismo tipo a menos de 50 metros y en un rango de ±2 horas para advertir al usuario y evitar inflar estadísticas por reportes repetidos del mismo evento.
+
+Búsqueda y Filtrado en "Relatos Recientes": Agregar una barra de filtro en la sección inferior para buscar palabras clave (ej. "cizalla", "Metrobús", "bache", "puertazo") o filtrar por alcaldía sin recargar la página.
+
+3. Analítica Avanzada en /estadisticas
+Tendencia Mensual y Estacionalidad (Gráfica de Líneas): Evolución mes a mes de robos vs. accidentes para detectar si los incidentes suben en temporada de lluvias o en meses específicos, más un indicador de variación porcentual respecto al mes anterior.
+
+Matriz de Vulnerabilidad (Candado × Método de Aseguramiento): Tabla cruzada o gráfica apilada que muestre qué combinaciones fallan más (ej. U-Lock + Solo llanta delantera vs. Cadena genérica + Cuadro) y el valor promedio de las bicicletas robadas en cada caso.
+
+Análisis de Gravedad y Causas de Accidentes: Gráfica dedicada exclusivamente a los reportes de tipo Accidente desglosando el porcentaje por causa (Puertazo, Bache/infraestructura, Atropellamiento, Colisión) y su nivel de gravedad médica.
+
+Vista Previa Tabular y Paginación de Datos Abiertos: Mostrar una tabla interactiva con los últimos 20 registros filtrados debajo de las gráficas (ocultando coordenadas exactas si el usuario marcó privacidad o redondeando a la cuadra) antes de descargar el CSV/JSON.
+

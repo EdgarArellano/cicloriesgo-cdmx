@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, url_for, jsonify, request, abort
+from flask import Flask, render_template, redirect, url_for, jsonify, request, abort, send_from_directory
 import os
 import sqlite3
 import time
@@ -113,6 +113,14 @@ def es_spam_o_limite(ip_cliente, form_ts):
 @app.route('/')
 def index():
     return render_template('index.html', form_ts=int(time.time()))
+
+@app.route('/sw.js')
+def service_worker():
+    respuesta = send_from_directory(os.path.join(public_dir, 'static'), 'sw.js')
+    respuesta.headers['Content-Type'] = 'application/javascript'
+    respuesta.headers['Service-Worker-Allowed'] = '/'
+    respuesta.headers['Cache-Control'] = 'no-cache'
+    return respuesta
 
 @app.route('/reportar', methods=['POST'])
 def reportar():

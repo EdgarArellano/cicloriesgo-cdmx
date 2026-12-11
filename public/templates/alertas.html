@@ -295,6 +295,12 @@
             mostrarToast('Abriendo Telegram... Toca "Iniciar" en el bot para guardar tu alerta.', 'success');
             window.open(urlBot, '_blank');
         }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
     </script>
 </body>
 </html>

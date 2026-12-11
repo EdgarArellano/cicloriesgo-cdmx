@@ -61,8 +61,8 @@
                         <ul id="listaResultadosMapa" class="resultados-lista"></ul>
 
                         <div class="filter-chips">
-                            <button type="button" class="chip-toggle active" data-layer="robos" onclick="alternarCapa('robos', this)">Calor Robos</button>
-                            <button type="button" class="chip-toggle active" data-layer="accidentes" onclick="alternarCapa('accidentes', this)">Calor Accidentes</button>
+                            <button type="button" class="chip-toggle active" data-layer="robos" onclick="alternarCapa('robos', this)">Robos</button>
+                            <button type="button" class="chip-toggle active" data-layer="accidentes" onclick="alternarCapa('accidentes', this)">Accidentes</button>
                             <button type="button" class="chip-toggle" data-layer="ciclovias" onclick="alternarCapa('ciclovias', this)">Ciclovías</button>
                             <button type="button" class="chip-toggle" data-layer="biciestacionamientos" onclick="alternarCapa('biciestacionamientos', this)">Biciestacionamientos</button>
                         </div>
@@ -122,7 +122,7 @@
                             </button>
                             <button type="button" class="incident-card-btn" data-val="Intento de robo" onclick="seleccionarTipo('Intento de robo')">
                                 <span class="icon-lg">⚠️</span>
-                                <span>Intento</span>
+                                <span>Intento de robo</span>
                             </button>
                             <button type="button" class="incident-card-btn" data-val="Accidente" onclick="seleccionarTipo('Accidente')">
                                 <span class="icon-lg">💥</span>
@@ -291,6 +291,10 @@
         var capaBiciestacionamientos = L.layerGroup();
         var capaRobos = null;
         var capaAccidentes = null;
+        var capaPines = null;
+        var siniestrosCache = [];
+        var filtroRobosActivo = true;
+        var filtroAccidentesActivo = true;
         var cicloviasCargadas = false;
         var biciestacionamientosCargados = false;
 
@@ -556,14 +560,39 @@
             return contenedor;
         }
 
+        function actualizarPinesVisibles() {
+            if (!capaPines) return;
+            capaPines.clearLayers();
+
+            siniestrosCache.forEach(d => {
+                if (!d.lat || !d.lng) return;
+                const esRobo = (d.tipo === 'Robo' || d.tipo === 'Intento de robo');
+                const esAccidente = (d.tipo === 'Accidente');
+
+                if ((esRobo && filtroRobosActivo) || (esAccidente && filtroAccidentesActivo)) {
+                    const pin = L.marker([d.lat, d.lng], { icon: obtenerIconoSiniestro(d.tipo) });
+                    pin.bindPopup(() => crearPopupSiniestro(d));
+                    capaPines.addLayer(pin);
+                }
+            });
+        }
+
         function alternarCapa(nombre, btn) {
             btn.classList.toggle('active');
             const activo = btn.classList.contains('active');
 
-            if (nombre === 'robos' && capaRobos) {
-                activo ? capaRobos.addTo(map) : map.removeLayer(capaRobos);
-            } else if (nombre === 'accidentes' && capaAccidentes) {
-                activo ? capaAccidentes.addTo(map) : map.removeLayer(capaAccidentes);
+            if (nombre === 'robos') {
+                filtroRobosActivo = activo;
+                if (capaRobos) {
+                    activo ? capaRobos.addTo(map) : map.removeLayer(capaRobos);
+                }
+                actualizarPinesVisibles();
+            } else if (nombre === 'accidentes') {
+                filtroAccidentesActivo = activo;
+                if (capaAccidentes) {
+                    activo ? capaAccidentes.addTo(map) : map.removeLayer(capaAccidentes);
+                }
+                actualizarPinesVisibles();
             } else if (nombre === 'ciclovias') {
                 if (activo) {
                     capaCiclovias.addTo(map);
@@ -628,7 +657,8 @@
         fetch('/api/siniestros')
             .then(response => response.json())
             .then(data => {
-                // KPI rápido superior
+                siniestrosCache = data;
+
                 const conteoAlc = {};
                 data.forEach(d => {
                     if (d.alcaldia && d.alcaldia !== 'Desconocida') {
@@ -651,14 +681,16 @@
                 capaRobos = L.heatLayer(calorRobos, {
                     radius: 25, blur: 15, maxZoom: 15,
                     gradient: {0.3: '#fca5a5', 0.65: '#ef4444', 1: '#991b1b'}
-                }).addTo(map);
+                });
+                if (filtroRobosActivo) capaRobos.addTo(map);
 
                 capaAccidentes = L.heatLayer(calorAccidentes, {
                     radius: 25, blur: 15, maxZoom: 15,
                     gradient: {0.3: '#7dd3fc', 0.65: '#0284c7', 1: '#1e3a8a'}
-                }).addTo(map);
+                });
+                if (filtroAccidentesActivo) capaAccidentes.addTo(map);
 
-                var capaPines = L.markerClusterGroup({
+                capaPines = L.markerClusterGroup({
                     chunkedLoading: true,
                     maxClusterRadius: 48,
                     iconCreateFunction: function(cluster) {
@@ -670,14 +702,7 @@
                     }
                 });
 
-                data.forEach(d => {
-                    if (d.lat && d.lng) {
-                        const pin = L.marker([d.lat, d.lng], { icon: obtenerIconoSiniestro(d.tipo) });
-                        pin.bindPopup(() => crearPopupSiniestro(d));
-                        capaPines.addLayer(pin);
-                    }
-                });
-
+                actualizarPinesVisibles();
                 capaPines.addTo(map);
             })
             .catch(() => mostrarToast('No se pudieron cargar los reportes del mapa.', 'error'));
@@ -808,6 +833,12 @@
                 window.history.replaceState({}, '', '/');
             }
         })();
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
     </script>
 </body>
 </html>
