@@ -292,6 +292,7 @@
         var capaRobos = null;
         var capaAccidentes = null;
         var capaPines = null;
+        var marcadoresPorId = {};
         var siniestrosCache = [];
         var filtroRobosActivo = true;
         var filtroAccidentesActivo = true;
@@ -563,6 +564,7 @@
         function actualizarPinesVisibles() {
             if (!capaPines) return;
             capaPines.clearLayers();
+            marcadoresPorId = {};
 
             siniestrosCache.forEach(d => {
                 if (!d.lat || !d.lng) return;
@@ -573,8 +575,31 @@
                     const pin = L.marker([d.lat, d.lng], { icon: obtenerIconoSiniestro(d.tipo) });
                     pin.bindPopup(() => crearPopupSiniestro(d));
                     capaPines.addLayer(pin);
+                    if (d.id) marcadoresPorId[d.id] = pin;
                 }
             });
+        }
+
+        function irAReporteEnMapa(id, lat, lng, tipo) {
+            const esRobo = (tipo === 'Robo' || tipo === 'Intento de robo');
+            if (esRobo && !filtroRobosActivo) {
+                const chipRobos = document.querySelector('.chip-toggle[data-layer="robos"]');
+                if (chipRobos) alternarCapa('robos', chipRobos);
+            } else if (!esRobo && !filtroAccidentesActivo) {
+                const chipAcc = document.querySelector('.chip-toggle[data-layer="accidentes"]');
+                if (chipAcc) alternarCapa('accidentes', chipAcc);
+            }
+
+            document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            const pin = marcadoresPorId[id];
+            if (pin && capaPines) {
+                capaPines.zoomToShowLayer(pin, () => {
+                    pin.openPopup();
+                });
+            } else if (lat && lng) {
+                map.setView([lat, lng], 17);
+            }
         }
 
         function alternarCapa(nombre, btn) {
@@ -805,7 +830,20 @@
 
                     const meta = document.createElement('div');
                     meta.className = 'feed-meta';
-                    meta.textContent = `${item.modelo} · ${formatearFechaRelativa(item.fecha_hora)}`;
+                    meta.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;';
+
+                    const infoTexto = document.createElement('span');
+                    infoTexto.textContent = `${item.modelo} · ${formatearFechaRelativa(item.fecha_hora)}`;
+
+                    const btnMapa = document.createElement('button');
+                    btnMapa.type = 'button';
+                    btnMapa.className = 'btn btn-ghost';
+                    btnMapa.style.cssText = 'min-height: 30px; padding: 4px 10px; font-size: 12px; width: auto;';
+                    btnMapa.textContent = '📍 Ver en el mapa';
+                    btnMapa.onclick = () => irAReporteEnMapa(item.id, item.lat, item.lng, item.tipo);
+
+                    meta.appendChild(infoTexto);
+                    meta.appendChild(btnMapa);
                     card.appendChild(meta);
 
                     contenedor.appendChild(card);

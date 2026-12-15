@@ -199,7 +199,7 @@ def reportar():
 def api_siniestros():
     conn = get_db_connection()
     siniestros = conn.execute('''
-        SELECT latitud, longitud, tipo_siniestro, modelo_bici, fecha_hora,
+        SELECT id, latitud, longitud, tipo_siniestro, modelo_bici, fecha_hora,
                tipo_candado, metodo_aseguramiento, tipo_accidente, gravedad,
                alcaldia, colonia, valor, comentarios, imagen_evidencia
         FROM siniestros_bici
@@ -207,6 +207,7 @@ def api_siniestros():
     conn.close()
     
     data = [{
+        'id': row['id'],
         'lat': row['latitud'],
         'lng': row['longitud'],
         'tipo': row['tipo_siniestro'],
@@ -376,7 +377,7 @@ def api_estadisticas_datos():
 def api_comentarios_recientes():
     conn = get_db_connection()
     registros = conn.execute('''
-        SELECT tipo_siniestro, alcaldia, colonia, modelo_bici, fecha_hora, comentarios, imagen_evidencia
+        SELECT id, latitud, longitud, tipo_siniestro, alcaldia, colonia, modelo_bici, fecha_hora, comentarios, imagen_evidencia
         FROM siniestros_bici
         WHERE (comentarios IS NOT NULL AND TRIM(comentarios) != '')
            OR (imagen_evidencia IS NOT NULL AND TRIM(imagen_evidencia) != '')
@@ -387,6 +388,9 @@ def api_comentarios_recientes():
 
     return jsonify([
         {
+            'id': row['id'],
+            'lat': row['latitud'],
+            'lng': row['longitud'],
             'tipo': row['tipo_siniestro'],
             'alcaldia': row['alcaldia'] or 'CDMX',
             'colonia': row['colonia'] or 'Zona reportada',
