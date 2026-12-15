@@ -19,7 +19,7 @@ app = Flask(__name__,
             template_folder=os.path.join(public_dir, 'templates'),
             static_folder=os.path.join(public_dir, 'static'))
 
-app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # Máximo 5 MB
+app.config['MAX_CONTENT_LENGTH'] = 15 * 1024 * 1024  # Máximo 15 MB (hasta 3 fotos de 5 MB)
 UPLOAD_FOLDER = os.path.join(public_dir, 'static', 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 EXTENSIONES_IMAGEN = {'jpg', 'jpeg', 'png', 'webp'}
@@ -42,6 +42,26 @@ def guardar_imagen_evidencia(archivo):
         return nombre_final
     except Exception:
         return None
+
+def guardar_evidencias_multiples(archivos, max_fotos=3):
+    guardadas = []
+    for archivo in archivos[:max_fotos]:
+        nombre = guardar_imagen_evidencia(archivo)
+        if nombre:
+            guardadas.append(nombre)
+    return json.dumps(guardadas) if guardadas else None
+
+def obtener_urls_imagenes(valor_db):
+    if not valor_db or not str(valor_db).strip():
+        return []
+    texto = str(valor_db).strip()
+    if texto.startswith('['):
+        try:
+            nombres = json.loads(texto)
+            return [f"/static/uploads/{n}" for n in nombres if isinstance(n, str) and n.strip()]
+        except Exception:
+            return []
+    return [f"/static/uploads/{texto}"]
 
 
 EXTENSIONES_BLOQUEADAS = {
@@ -168,7 +188,7 @@ def reportar():
     
     tipo_accidente = request.form.get('tipo_accidente') if tipo_siniestro == 'Accidente' else None
     gravedad = request.form.get('gravedad') if tipo_siniestro == 'Accidente' else None
-    nombre_imagen = guardar_imagen_evidencia(request.files.get('evidencia'))
+    nombre_imagen = guardar_evidencias_multiples(request.files.getlist('evidencia'), max_fotos=3)
 
     conn = get_db_connection()
     conn.execute('''
@@ -221,7 +241,8 @@ def api_siniestros():
         'colonia': row['colonia'],
         'valor': row['valor'],
         'comentarios': row['comentarios'],
-        'imagen': f"/static/uploads/{row['imagen_evidencia']}" if row['imagen_evidencia'] else None
+        'imagen': obtener_urls_imagenes(row['imagen_evidencia'])[0] if obtener_urls_imagenes(row['imagen_evidencia']) else None,
+        'imagenes': obtener_urls_imagenes(row['imagen_evidencia'])
     } for row in siniestros]
     return jsonify(data)
 
@@ -397,7 +418,8 @@ def api_comentarios_recientes():
             'modelo': row['modelo_bici'],
             'fecha_hora': row['fecha_hora'],
             'comentarios': row['comentarios'] or '',
-            'imagen': f"/static/uploads/{row['imagen_evidencia']}" if row['imagen_evidencia'] else None
+            'imagen': obtener_urls_imagenes(row['imagen_evidencia'])[0] if obtener_urls_imagenes(row['imagen_evidencia']) else None,
+            'imagenes': obtener_urls_imagenes(row['imagen_evidencia'])
         }
         for row in registros
     ])

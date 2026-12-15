@@ -211,12 +211,12 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="evidencia">Foto de evidencia (opcional, máx. 5 MB)</label>
+                        <label for="evidencia">Fotos de evidencia (opcional, hasta 3 fotos · máx. 5 MB c/u)</label>
                         <label for="evidencia" class="upload-box">
-                            <span id="uploadLabelText" style="font-size: 13px; color: var(--text-muted);">📷 Toca para seleccionar JPG, PNG o WEBP</span>
-                            <img id="previewEvidencia" class="upload-preview" alt="Vista previa de evidencia">
+                            <span id="uploadLabelText" style="font-size: 13px; color: var(--text-muted);">📷 Toca para seleccionar hasta 3 fotos (JPG, PNG o WEBP)</span>
+                            <div id="previewEvidencia" style="display: none; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px;"></div>
                         </label>
-                        <input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="mostrarPreviewFoto(this)">
+                        <input type="file" id="evidencia" name="evidencia" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="mostrarPreviewFoto(this)">
                     </div>
 
                     <button type="submit" class="btn btn-primary">Publicar reporte en el mapa</button>
@@ -257,22 +257,49 @@
         function mostrarPreviewFoto(input) {
             const preview = document.getElementById('previewEvidencia');
             const label = document.getElementById('uploadLabelText');
-            if (input.files && input.files[0]) {
-                const file = input.files[0];
+            preview.innerHTML = '';
+
+            if (!input.files || input.files.length === 0) {
+                preview.style.display = 'none';
+                return;
+            }
+
+            if (input.files.length > 3) {
+                mostrarToast('Solo puedes subir un máximo de 3 fotos por reporte.', 'error');
+                input.value = '';
+                preview.style.display = 'none';
+                label.textContent = '📷 Toca para seleccionar hasta 3 fotos (JPG, PNG o WEBP)';
+                return;
+            }
+
+            const archivos = Array.from(input.files);
+            for (const file of archivos) {
                 if (file.size > 5 * 1024 * 1024) {
-                    mostrarToast('La imagen supera el límite de 5 MB.', 'error');
+                    mostrarToast(`"${file.name}" supera el límite de 5 MB.`, 'error');
                     input.value = '';
+                    preview.innerHTML = '';
                     preview.style.display = 'none';
+                    label.textContent = '📷 Toca para seleccionar hasta 3 fotos (JPG, PNG o WEBP)';
                     return;
                 }
+            }
+
+            preview.style.display = 'flex';
+            label.textContent = archivos.length === 1
+                ? archivos[0].name
+                : `${archivos.length} fotos seleccionadas`;
+
+            archivos.forEach(file => {
                 const reader = new FileReader();
                 reader.onload = (e) => {
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
-                    label.textContent = file.name;
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.alt = file.name;
+                    img.style.cssText = 'width: 78px; height: 78px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);';
+                    preview.appendChild(img);
                 };
                 reader.readAsDataURL(file);
-            }
+            });
         }
 
         function seleccionarTipo(valor) {
@@ -542,20 +569,31 @@
                 contenedor.appendChild(box);
             }
 
-            if (d.imagen && d.imagen.startsWith('/static/uploads/')) {
-                const enlaceImg = document.createElement('a');
-                enlaceImg.href = d.imagen;
-                enlaceImg.target = '_blank';
-                enlaceImg.rel = 'noopener noreferrer';
+            const listaImgsPopup = (Array.isArray(d.imagenes) && d.imagenes.length > 0)
+                ? d.imagenes
+                : (d.imagen ? [d.imagen] : []);
+            const imgsValidasPopup = listaImgsPopup.filter(u => u && u.startsWith('/static/uploads/'));
 
-                const img = document.createElement('img');
-                img.src = d.imagen;
-                img.alt = 'Evidencia del incidente';
-                img.loading = 'lazy';
-                img.style.cssText = 'width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; margin-top: 8px; display: block;';
+            if (imgsValidasPopup.length > 0) {
+                const galeria = document.createElement('div');
+                galeria.style.cssText = `display: grid; grid-template-columns: repeat(${Math.min(imgsValidasPopup.length, 3)}, 1fr); gap: 6px; margin-top: 8px;`;
 
-                enlaceImg.appendChild(img);
-                contenedor.appendChild(enlaceImg);
+                imgsValidasPopup.forEach(urlImg => {
+                    const enlaceImg = document.createElement('a');
+                    enlaceImg.href = urlImg;
+                    enlaceImg.target = '_blank';
+                    enlaceImg.rel = 'noopener noreferrer';
+
+                    const img = document.createElement('img');
+                    img.src = urlImg;
+                    img.alt = 'Evidencia del incidente';
+                    img.loading = 'lazy';
+                    img.style.cssText = `width: 100%; height: ${imgsValidasPopup.length === 1 ? '150px' : '82px'}; object-fit: cover; border-radius: 8px; display: block;`;
+
+                    enlaceImg.appendChild(img);
+                    galeria.appendChild(enlaceImg);
+                });
+                contenedor.appendChild(galeria);
             }
 
             return contenedor;
@@ -812,20 +850,31 @@
                         card.appendChild(body);
                     }
 
-                    if (item.imagen && item.imagen.startsWith('/static/uploads/')) {
-                        const enlace = document.createElement('a');
-                        enlace.href = item.imagen;
-                        enlace.target = '_blank';
-                        enlace.rel = 'noopener noreferrer';
+                    const listaImgsFeed = (Array.isArray(item.imagenes) && item.imagenes.length > 0)
+                        ? item.imagenes
+                        : (item.imagen ? [item.imagen] : []);
+                    const imgsValidasFeed = listaImgsFeed.filter(u => u && u.startsWith('/static/uploads/'));
 
-                        const img = document.createElement('img');
-                        img.src = item.imagen;
-                        img.alt = 'Evidencia reportada';
-                        img.loading = 'lazy';
-                        img.style.cssText = 'width: 100%; height: 150px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; display: block;';
+                    if (imgsValidasFeed.length > 0) {
+                        const galeria = document.createElement('div');
+                        galeria.style.cssText = `display: grid; grid-template-columns: repeat(${Math.min(imgsValidasFeed.length, 3)}, 1fr); gap: 6px; margin-bottom: 10px;`;
 
-                        enlace.appendChild(img);
-                        card.appendChild(enlace);
+                        imgsValidasFeed.forEach(urlImg => {
+                            const enlace = document.createElement('a');
+                            enlace.href = urlImg;
+                            enlace.target = '_blank';
+                            enlace.rel = 'noopener noreferrer';
+
+                            const img = document.createElement('img');
+                            img.src = urlImg;
+                            img.alt = 'Evidencia reportada';
+                            img.loading = 'lazy';
+                            img.style.cssText = `width: 100%; height: ${imgsValidasFeed.length === 1 ? '150px' : '95px'}; object-fit: cover; border-radius: 8px; display: block;`;
+
+                            enlace.appendChild(img);
+                            galeria.appendChild(enlace);
+                        });
+                        card.appendChild(galeria);
                     }
 
                     const meta = document.createElement('div');
