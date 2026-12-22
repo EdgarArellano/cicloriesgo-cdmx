@@ -160,7 +160,7 @@
                     <div id="campos_robo" class="hidden">
                         <div class="form-group">
                             <label for="tipo_candado">Tipo de candado vulnerado</label>
-                            <select id="tipo_candado" name="tipo_candado">
+                            <select id="tipo_candado" name="tipo_candado" onchange="toggleCandadoOtro()">
                                 <option value="">Selecciona una opción...</option>
                                 <option value="Candado U de llave">Candado U de llave (U-Lock)</option>
                                 <option value="Candado U de combinación">Candado U de combinación</option>
@@ -171,6 +171,9 @@
                                 <option value="Sin candado">Sin candado (Asalto o descuido)</option>
                                 <option value="Otro">Otro</option>
                             </select>
+                            <div id="grupoCandadoOtro" class="hidden" style="margin-top: 8px;">
+                                <input type="text" id="tipo_candado_otro" name="tipo_candado_otro" maxlength="80" placeholder="Especifica el tipo de candado (opcional)">
+                            </div>
                         </div>
 
                         <div class="form-group">
@@ -277,6 +280,16 @@
         <button type="button" id="lightboxNext" class="lightbox-nav lightbox-next" onclick="navegarLightbox(1)" aria-label="Foto siguiente">›</button>
     </div>
 
+    <div id="modalReporteCompleto" class="hidden" style="position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9998; display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) cerrarModalReporte()">
+        <div class="card" style="width:100%; max-width:520px; max-height:86vh; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <h3 style="margin:0; font-size:18px;">Detalle del reporte</h3>
+                <button type="button" class="btn btn-ghost" style="width:auto; min-height:32px; padding:4px 10px;" onclick="cerrarModalReporte()">✕</button>
+            </div>
+            <div id="contenidoModalReporte"></div>
+        </div>
+    </div>
+
     <nav class="mobile-tabbar">
         <a href="/" class="mobile-tab active"><span>🗺️</span>Mapa</a>
         <a href="/estadisticas" class="mobile-tab"><span>📊</span>Estadísticas</a>
@@ -345,6 +358,119 @@
             });
         }
 
+        function toggleCandadoOtro() {
+            const sel = document.getElementById('tipo_candado');
+            const grupo = document.getElementById('grupoCandadoOtro');
+            const inputOtro = document.getElementById('tipo_candado_otro');
+            const mostrar = sel && sel.value === 'Otro';
+            grupo.classList.toggle('hidden', !mostrar);
+            if (!mostrar && inputOtro) inputOtro.value = '';
+        }
+
+        function abrirModalReporte(item) {
+            const cont = document.getElementById('contenidoModalReporte');
+            cont.innerHTML = '';
+
+            const cabecera = document.createElement('div');
+            cabecera.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;';
+
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = item.tipo;
+            if (item.tipo === 'Robo') badge.classList.add('badge-robo');
+            else if (item.tipo === 'Intento de robo') badge.classList.add('badge-intento');
+            else badge.classList.add('badge-accidente');
+
+            const fechaTxt = document.createElement('span');
+            fechaTxt.style.cssText = 'font-size:12px; color:var(--text-muted);';
+            fechaTxt.textContent = formatearFechaCorta(item.fecha_hora, true);
+
+            cabecera.appendChild(badge);
+            cabecera.appendChild(fechaTxt);
+            cont.appendChild(cabecera);
+
+            const addCampo = (etiqueta, valor) => {
+                if (!valor) return;
+                const p = document.createElement('p');
+                p.style.cssText = 'margin:6px 0; font-size:14px;';
+                const st = document.createElement('strong');
+                st.textContent = etiqueta + ': ';
+                p.appendChild(st);
+                p.appendChild(document.createTextNode(valor));
+                cont.appendChild(p);
+            };
+
+            const zona = [item.colonia, item.alcaldia].filter(Boolean).join(', ');
+            addCampo('Zona', zona);
+            addCampo('Bicicleta', item.modelo);
+            if (item.valor) addCampo('Valor aprox.', '$' + Number(item.valor).toLocaleString('es-MX') + ' MXN');
+
+            if (item.tipo === 'Robo' || item.tipo === 'Intento de robo') {
+                addCampo('Candado', item.candado);
+                addCampo('Método de aseguramiento', item.aseguramiento);
+            } else {
+                addCampo('Tipo de accidente', item.tipo_accidente);
+                addCampo('Gravedad', item.gravedad);
+            }
+
+            if (item.comentarios && item.comentarios.trim() !== '') {
+                const box = document.createElement('div');
+                box.className = 'popup-comentario';
+                box.style.marginTop = '10px';
+                box.textContent = item.comentarios;
+                cont.appendChild(box);
+            }
+
+            const listaImgs = (Array.isArray(item.imagenes) && item.imagenes.length > 0)
+                ? item.imagenes
+                : (item.imagen ? [item.imagen] : []);
+            const imgsValidas = listaImgs.filter(u => u && u.startsWith('/static/uploads/'));
+
+            if (imgsValidas.length > 0) {
+                const gal = document.createElement('div');
+                gal.style.cssText = `display:grid; grid-template-columns:repeat(${Math.min(imgsValidas.length, 3)}, 1fr); gap:8px; margin-top:12px;`;
+                imgsValidas.forEach((urlImg, idx) => {
+                    const img = document.createElement('img');
+                    img.src = urlImg;
+                    img.alt = `Evidencia ${idx + 1}`;
+                    img.className = 'img-evidencia-thumb';
+                    img.style.cssText = `width:100%; height:${imgsValidas.length === 1 ? '210px' : '105px'}; object-fit:cover; border-radius:8px; display:block;`;
+                    img.onclick = () => abrirLightbox(imgsValidas, idx);
+                    gal.appendChild(img);
+                });
+                cont.appendChild(gal);
+            }
+
+            const pie = document.createElement('div');
+            pie.className = 'acciones-sociales';
+            pie.style.marginTop = '14px';
+
+            const btnMapa = document.createElement('button');
+            btnMapa.type = 'button';
+            btnMapa.className = 'btn-social btn-map-jump';
+            btnMapa.textContent = '📍 Ver en el mapa';
+            btnMapa.onclick = () => {
+                cerrarModalReporte();
+                irAReporteEnMapa(item.id, item.lat, item.lng, item.tipo);
+            };
+
+            const btnShare = document.createElement('button');
+            btnShare.type = 'button';
+            btnShare.className = 'btn-social btn-share';
+            btnShare.textContent = '🔗 Compartir';
+            btnShare.onclick = () => compartirReporte(item.id, item.tipo, item.colonia, item.alcaldia);
+
+            pie.appendChild(btnMapa);
+            pie.appendChild(btnShare);
+            cont.appendChild(pie);
+
+            document.getElementById('modalReporteCompleto').classList.remove('hidden');
+        }
+
+        function cerrarModalReporte() {
+            document.getElementById('modalReporteCompleto').classList.add('hidden');
+        }
+
         function seleccionarTipo(valor) {
             document.getElementById('tipo_siniestro').value = valor;
             document.querySelectorAll('.incident-card-btn').forEach(btn => {
@@ -353,6 +479,7 @@
             const esRobo = (valor === 'Robo' || valor === 'Intento de robo');
             document.getElementById('campos_robo').classList.toggle('hidden', !esRobo);
             document.getElementById('campos_accidente').classList.toggle('hidden', valor !== 'Accidente');
+            toggleCandadoOtro();
         }
 
         var datosCicloviasCache = null;
@@ -1206,6 +1333,13 @@
                     btnCompartir.title = 'Compartir reporte';
                     btnCompartir.onclick = () => compartirReporte(item.id, item.tipo, item.colonia, item.alcaldia);
 
+                    const btnVerCompleto = document.createElement('button');
+                    btnVerCompleto.type = 'button';
+                    btnVerCompleto.className = 'btn-social';
+                    btnVerCompleto.textContent = '📄 Ver reporte';
+                    btnVerCompleto.title = 'Ver todos los detalles en ventana flotante';
+                    btnVerCompleto.onclick = () => abrirModalReporte(item);
+
                     const btnMapa = document.createElement('button');
                     btnMapa.type = 'button';
                     btnMapa.className = 'btn-social btn-map-jump';
@@ -1216,6 +1350,7 @@
                     acciones.appendChild(btnLike);
                     acciones.appendChild(btnHilo);
                     acciones.appendChild(btnCompartir);
+                    acciones.appendChild(btnVerCompleto);
                     acciones.appendChild(btnMapa);
 
                     meta.appendChild(infoTexto);

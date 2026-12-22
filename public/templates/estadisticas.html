@@ -96,6 +96,11 @@
                 <canvas id="graficaHoras" height="90"></canvas>
             </div>
 
+            <div class="chart-card">
+                <h3>Siniestros por Día de la Semana</h3>
+                <canvas id="graficaDias" height="85"></canvas>
+            </div>
+
             <div class="charts-two-col">
                 <div class="chart-card">
                     <h3>Distribución por Tipo de Evento</h3>
@@ -289,6 +294,30 @@
                         }
                     });
 
+                    const formatPct = (valor, lista) => {
+                        const total = lista.reduce((acc, n) => acc + (Number(n) || 0), 0);
+                        return total > 0 ? ((valor / total) * 100).toFixed(1) + '%' : '0%';
+                    };
+
+                    const tooltipConPorcentaje = {
+                        callbacks: {
+                            label: (ctx) => {
+                                const valores = ctx.dataset.data || [];
+                                const val = Number(ctx.parsed && typeof ctx.parsed === 'object'
+                                    ? (ctx.chart.options.indexAxis === 'y' ? ctx.parsed.x : ctx.parsed.y)
+                                    : ctx.parsed) || 0;
+                                const pct = formatPct(val, valores);
+                                const lbl = ctx.label ? `${ctx.label}: ` : '';
+                                return `${lbl}${val} (${pct})`;
+                            }
+                        }
+                    };
+
+                    const etiquetarConPct = (items) => {
+                        const total = items.reduce((acc, d) => acc + (Number(d.value) || 0), 0);
+                        return items.map(d => `${d.label} (${total > 0 ? ((d.value / total) * 100).toFixed(1) : '0'}%)`);
+                    };
+
                     renderizarGrafica('graficaHoras', {
                         type: 'bar',
                         data: {
@@ -301,7 +330,25 @@
                             }]
                         },
                         options: {
-                            plugins: { legend: { display: false } },
+                            plugins: { legend: { display: false }, tooltip: tooltipConPorcentaje },
+                            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                        }
+                    });
+
+                    const dias = data.dias_semana || [];
+                    renderizarGrafica('graficaDias', {
+                        type: 'bar',
+                        data: {
+                            labels: dias.map(d => d.label),
+                            datasets: [{
+                                label: 'Incidentes',
+                                data: dias.map(d => d.value),
+                                backgroundColor: '#0284C7',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            plugins: { legend: { display: false }, tooltip: tooltipConPorcentaje },
                             scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
                         }
                     });
@@ -309,7 +356,7 @@
                     renderizarGrafica('graficaTipos', {
                         type: 'doughnut',
                         data: {
-                            labels: data.tipos.map(d => d.label),
+                            labels: etiquetarConPct(data.tipos),
                             datasets: [{
                                 data: data.tipos.map(d => d.value),
                                 backgroundColor: data.tipos.map(d =>
@@ -318,7 +365,7 @@
                                 borderWidth: 2
                             }]
                         },
-                        options: { cutout: '62%' }
+                        options: { cutout: '62%', plugins: { tooltip: tooltipConPorcentaje } }
                     });
 
                     renderizarGrafica('graficaAlcaldias', {
@@ -334,7 +381,7 @@
                         },
                         options: {
                             indexAxis: 'y',
-                            plugins: { legend: { display: false } },
+                            plugins: { legend: { display: false }, tooltip: tooltipConPorcentaje },
                             scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
                         }
                     });
@@ -342,19 +389,19 @@
                     renderizarGrafica('graficaCandados', {
                         type: 'doughnut',
                         data: {
-                            labels: data.candados.map(d => d.label),
+                            labels: etiquetarConPct(data.candados),
                             datasets: [{ data: data.candados.map(d => d.value), backgroundColor: generarColores(data.candados.length) }]
                         },
-                        options: { cutout: '62%' }
+                        options: { cutout: '62%', plugins: { tooltip: tooltipConPorcentaje } }
                     });
 
                     renderizarGrafica('graficaAseguramiento', {
                         type: 'doughnut',
                         data: {
-                            labels: data.aseguramiento.map(d => d.label),
+                            labels: etiquetarConPct(data.aseguramiento),
                             datasets: [{ data: data.aseguramiento.map(d => d.value), backgroundColor: generarColores(data.aseguramiento.length).reverse() }]
                         },
-                        options: { cutout: '62%' }
+                        options: { cutout: '62%', plugins: { tooltip: tooltipConPorcentaje } }
                     });
                 });
         }

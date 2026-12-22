@@ -237,6 +237,10 @@ def reportar():
     es_robo = tipo_siniestro in ('Robo', 'Intento de robo')
     metodo_robo = request.form.get('metodo_robo') if es_robo else None
     tipo_candado = request.form.get('tipo_candado') if es_robo else None
+    if tipo_candado == 'Otro':
+        candado_otro = (request.form.get('tipo_candado_otro') or '').strip()[:80]
+        if candado_otro:
+            tipo_candado = f"Otro: {candado_otro}"
     metodo_aseguramiento = request.form.get('metodo_aseguramiento') if es_robo else None
     
     tipo_accidente = request.form.get('tipo_accidente') if tipo_siniestro == 'Accidente' else None
@@ -380,6 +384,19 @@ def api_estadisticas_datos():
         ORDER BY hora
     ''', params).fetchall()
 
+    filas_dias = conn.execute(f'''
+        SELECT strftime('%w', fecha_hora) as dia_num, COUNT(*) as total
+        FROM siniestros_bici
+        {construir_where(["fecha_hora IS NOT NULL", "length(fecha_hora) >= 10"])}
+        GROUP BY dia_num
+    ''', params).fetchall()
+    conteo_dias = {str(r['dia_num']): r['total'] for r in filas_dias if r['dia_num'] is not None}
+    orden_dias = [
+        ('1', 'Lun'), ('2', 'Mar'), ('3', 'Mié'),
+        ('4', 'Jue'), ('5', 'Vie'), ('6', 'Sáb'), ('0', 'Dom')
+    ]
+    dias_semana = [{'label': nombre, 'value': conteo_dias.get(num, 0)} for num, nombre in orden_dias]
+
     kpis = conn.execute(f'''
         SELECT 
             COUNT(*) as total_reportes,
@@ -445,6 +462,7 @@ def api_estadisticas_datos():
         'aseguramiento': [{'label': row['metodo_aseguramiento'], 'value': row['total']} for row in aseguramiento],
         'alcaldias': [{'label': row['alcaldia'], 'value': row['total']} for row in alcaldias],
         'horas': [{'label': f"{row['hora']}:00", 'value': row['total']} for row in horas if row['hora']],
+        'dias_semana': dias_semana,
         'kpis': {
             'total_reportes': kpis['total_reportes'] or 0,
             'perdida_total': round(kpis['perdida_total'], 2) if kpis['perdida_total'] else 0,
@@ -458,7 +476,8 @@ def api_comentarios_recientes():
     inicializar_tablas_sociales(conn)
     registros = conn.execute('''
         SELECT s.id, s.latitud, s.longitud, s.tipo_siniestro, s.alcaldia, s.colonia,
-               s.modelo_bici, s.fecha_hora, s.comentarios, s.imagen_evidencia,
+               s.modelo_bici, s.valor, s.tipo_candado, s.metodo_aseguramiento,
+               s.tipo_accidente, s.gravedad, s.fecha_hora, s.comentarios, s.imagen_evidencia,
                (SELECT COUNT(*) FROM likes_siniestros l WHERE l.siniestro_id = s.id) AS total_likes,
                (SELECT COUNT(*) FROM comentarios_hilo c WHERE c.siniestro_id = s.id) AS total_comentarios
         FROM siniestros_bici s
@@ -478,6 +497,11 @@ def api_comentarios_recientes():
             'alcaldia': row['alcaldia'] or 'CDMX',
             'colonia': row['colonia'] or 'Zona reportada',
             'modelo': row['modelo_bici'],
+            'valor': row['valor'],
+            'candado': row['tipo_candado'],
+            'aseguramiento': row['metodo_aseguramiento'],
+            'tipo_accidente': row['tipo_accidente'],
+            'gravedad': row['gravedad'],
             'fecha_hora': row['fecha_hora'],
             'total_likes': row['total_likes'] or 0,
             'total_comentarios': row['total_comentarios'] or 0,
