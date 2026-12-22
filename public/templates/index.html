@@ -265,6 +265,18 @@
         </div>
     </div>
 
+    <div id="lightboxEvidencia" class="lightbox-overlay hidden" role="dialog" aria-modal="true" aria-label="Visor de fotos de evidencia" onclick="if(event.target===this) cerrarLightbox()">
+        <button type="button" class="lightbox-cerrar" onclick="cerrarLightbox()" aria-label="Cerrar visor">✕</button>
+        <button type="button" id="lightboxPrev" class="lightbox-nav lightbox-prev" onclick="navegarLightbox(-1)" aria-label="Foto anterior">‹</button>
+
+        <div class="lightbox-contenido">
+            <img id="lightboxImg" class="lightbox-img" src="" alt="Evidencia del incidente">
+            <span id="lightboxContador" class="lightbox-contador">1 / 1</span>
+        </div>
+
+        <button type="button" id="lightboxNext" class="lightbox-nav lightbox-next" onclick="navegarLightbox(1)" aria-label="Foto siguiente">›</button>
+    </div>
+
     <nav class="mobile-tabbar">
         <a href="/" class="mobile-tab active"><span>🗺️</span>Mapa</a>
         <a href="/estadisticas" class="mobile-tab"><span>📊</span>Estadísticas</a>
@@ -581,7 +593,7 @@
 
             const zona = [d.colonia, d.alcaldia].filter(Boolean).join(', ');
             agregarLinea('Zona', zona);
-            agregarLinea('Fecha', d.fecha_hora);
+            agregarLinea('Fecha', formatearFechaCorta(d.fecha_hora, true));
             agregarLinea('Bicicleta', d.modelo);
             if (d.valor) agregarLinea('Valor', '$' + Number(d.valor).toLocaleString('es-MX') + ' MXN');
 
@@ -609,41 +621,41 @@
                 const galeria = document.createElement('div');
                 galeria.style.cssText = `display: grid; grid-template-columns: repeat(${Math.min(imgsValidasPopup.length, 3)}, 1fr); gap: 6px; margin-top: 8px;`;
 
-                imgsValidasPopup.forEach(urlImg => {
-                    const enlaceImg = document.createElement('a');
-                    enlaceImg.href = urlImg;
-                    enlaceImg.target = '_blank';
-                    enlaceImg.rel = 'noopener noreferrer';
-
+                imgsValidasPopup.forEach((urlImg, idx) => {
                     const img = document.createElement('img');
                     img.src = urlImg;
-                    img.alt = 'Evidencia del incidente';
+                    img.alt = `Evidencia del incidente ${idx + 1}`;
                     img.loading = 'lazy';
+                    img.className = 'img-evidencia-thumb';
                     img.style.cssText = `width: 100%; height: ${imgsValidasPopup.length === 1 ? '150px' : '82px'}; object-fit: cover; border-radius: 8px; display: block;`;
-
-                    enlaceImg.appendChild(img);
-                    galeria.appendChild(enlaceImg);
+                    img.onclick = (e) => {
+                        e.stopPropagation();
+                        abrirLightbox(imgsValidasPopup, idx);
+                    };
+                    galeria.appendChild(img);
                 });
                 contenedor.appendChild(galeria);
             }
 
             if (d.id) {
                 const barraSocial = document.createElement('div');
-                barraSocial.style.cssText = 'display:flex; gap:6px; margin-top:8px;';
+                barraSocial.className = 'acciones-sociales';
+                barraSocial.style.marginTop = '10px';
 
+                const yaLike = yaDioLikeLocal(d.id);
                 const btnLike = document.createElement('button');
                 btnLike.type = 'button';
-                btnLike.className = 'btn btn-ghost btn-like';
+                btnLike.className = `btn-social btn-like${yaLike ? ' liked' : ''}`;
                 btnLike.dataset.id = d.id;
-                btnLike.style.cssText = 'flex:1; min-height:30px; padding:4px 8px; font-size:12px;';
-                btnLike.textContent = `${yaDioLikeLocal(d.id) ? '❤️' : '🤍'} ${d.total_likes || 0}`;
+                btnLike.style.flex = '1';
+                btnLike.textContent = `${yaLike ? '❤️' : '🤍'} ${d.total_likes || 0}`;
                 btnLike.onclick = () => darLike(d.id, btnLike);
 
                 const btnHilo = document.createElement('button');
                 btnHilo.type = 'button';
-                btnHilo.className = 'btn btn-ghost btn-hilo';
+                btnHilo.className = 'btn-social btn-hilo';
                 btnHilo.dataset.id = d.id;
-                btnHilo.style.cssText = 'flex:1; min-height:30px; padding:4px 8px; font-size:12px;';
+                btnHilo.style.flex = '1';
                 btnHilo.textContent = `💬 ${d.total_comentarios || 0}`;
                 btnHilo.onclick = () => abrirModalHilo(d.id, `${d.tipo} · ${d.colonia || d.alcaldia || 'CDMX'}`);
 
@@ -653,8 +665,8 @@
 
                 const btnCompartir = document.createElement('button');
                 btnCompartir.type = 'button';
-                btnCompartir.className = 'btn btn-ghost';
-                btnCompartir.style.cssText = 'margin-top:6px; min-height:32px; padding:4px 10px; font-size:12px; width:100%;';
+                btnCompartir.className = 'btn-social btn-share';
+                btnCompartir.style.cssText = 'margin-top:6px; width:100%;';
                 btnCompartir.textContent = '🔗 Compartir reporte';
                 btnCompartir.onclick = () => compartirReporte(d.id, d.tipo, d.colonia, d.alcaldia);
                 contenedor.appendChild(btnCompartir);
@@ -770,6 +782,7 @@
                 }
                 guardarLikeLocal(id, res.liked);
                 document.querySelectorAll(`.btn-like[data-id="${id}"]`).forEach(el => {
+                    el.classList.toggle('liked', res.liked);
                     el.textContent = `${res.liked ? '❤️' : '🤍'} ${res.total_likes}`;
                 });
                 const rep = siniestrosCache.find(s => Number(s.id) === Number(id));
@@ -845,7 +858,7 @@
 
                         const fecha = document.createElement('span');
                         fecha.style.color = 'var(--text-muted)';
-                        fecha.textContent = c.fecha ? c.fecha.slice(0, 16) : '';
+                        fecha.textContent = c.fecha ? formatearFechaCorta(c.fecha, true) : '';
 
                         cab.appendChild(autor);
                         cab.appendChild(fecha);
@@ -1071,20 +1084,25 @@
             }
         });
 
-        function formatearFechaRelativa(fechaStr) {
+        function formatearFechaCorta(fechaStr, conHora = false) {
             if (!fechaStr) return 'Fecha no especificada';
-            const fecha = new Date(fechaStr.replace(' ', 'T'));
+            const limpio = String(fechaStr).trim().replace(' ', 'T');
+            const fecha = new Date(limpio);
             if (isNaN(fecha.getTime())) return fechaStr;
 
-            const diffMin = Math.floor((Date.now() - fecha.getTime()) / 60000);
-            if (diffMin < 1) return 'Hace un momento';
-            if (diffMin < 60) return `Hace ${diffMin} min`;
-            const diffHoras = Math.floor(diffMin / 60);
-            if (diffHoras < 24) return `Hace ${diffHoras} h`;
-            const diffDias = Math.floor(diffHoras / 24);
-            if (diffDias === 1) return 'Ayer';
-            if (diffDias < 30) return `Hace ${diffDias} días`;
-            return fechaStr.split(' ')[0];
+            const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+            const dia = String(fecha.getDate()).padStart(2, '0');
+            const mes = meses[fecha.getMonth()];
+            const anio = fecha.getFullYear();
+
+            if (!conHora) return `${dia}/${mes}/${anio}`;
+            const hh = String(fecha.getHours()).padStart(2, '0');
+            const mm = String(fecha.getMinutes()).padStart(2, '0');
+            return `${dia}/${mes}/${anio} · ${hh}:${mm}`;
+        }
+
+        function formatearFechaRelativa(fechaStr) {
+            return formatearFechaCorta(fechaStr, false);
         }
 
         fetch('/api/comentarios_recientes')
@@ -1143,20 +1161,15 @@
                         const galeria = document.createElement('div');
                         galeria.style.cssText = `display: grid; grid-template-columns: repeat(${Math.min(imgsValidasFeed.length, 3)}, 1fr); gap: 6px; margin-bottom: 10px;`;
 
-                        imgsValidasFeed.forEach(urlImg => {
-                            const enlace = document.createElement('a');
-                            enlace.href = urlImg;
-                            enlace.target = '_blank';
-                            enlace.rel = 'noopener noreferrer';
-
+                        imgsValidasFeed.forEach((urlImg, idx) => {
                             const img = document.createElement('img');
                             img.src = urlImg;
-                            img.alt = 'Evidencia reportada';
+                            img.alt = `Evidencia reportada ${idx + 1}`;
                             img.loading = 'lazy';
+                            img.className = 'img-evidencia-thumb';
                             img.style.cssText = `width: 100%; height: ${imgsValidasFeed.length === 1 ? '150px' : '95px'}; object-fit: cover; border-radius: 8px; display: block;`;
-
-                            enlace.appendChild(img);
-                            galeria.appendChild(enlace);
+                            img.onclick = () => abrirLightbox(imgsValidasFeed, idx);
+                            galeria.appendChild(img);
                         });
                         card.appendChild(galeria);
                     }
@@ -1169,37 +1182,35 @@
                     infoTexto.textContent = `${item.modelo} · ${formatearFechaRelativa(item.fecha_hora)}`;
 
                     const acciones = document.createElement('div');
-                    acciones.style.cssText = 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap;';
+                    acciones.className = 'acciones-sociales';
 
+                    const yaLikeItem = yaDioLikeLocal(item.id);
                     const btnLike = document.createElement('button');
                     btnLike.type = 'button';
-                    btnLike.className = 'btn btn-ghost btn-like';
+                    btnLike.className = `btn-social btn-like${yaLikeItem ? ' liked' : ''}`;
                     btnLike.dataset.id = item.id;
-                    btnLike.style.cssText = 'min-height: 30px; padding: 4px 9px; font-size: 12px; width: auto;';
-                    btnLike.textContent = `${yaDioLikeLocal(item.id) ? '❤️' : '🤍'} ${item.total_likes || 0}`;
+                    btnLike.textContent = `${yaLikeItem ? '❤️' : '🤍'} ${item.total_likes || 0}`;
                     btnLike.onclick = () => darLike(item.id, btnLike);
 
                     const btnHilo = document.createElement('button');
                     btnHilo.type = 'button';
-                    btnHilo.className = 'btn btn-ghost btn-hilo';
+                    btnHilo.className = 'btn-social btn-hilo';
                     btnHilo.dataset.id = item.id;
-                    btnHilo.style.cssText = 'min-height: 30px; padding: 4px 9px; font-size: 12px; width: auto;';
                     btnHilo.textContent = `💬 ${item.total_comentarios || 0}`;
                     btnHilo.onclick = () => abrirModalHilo(item.id, `${item.tipo} · ${item.colonia || item.alcaldia || 'CDMX'}`);
 
                     const btnCompartir = document.createElement('button');
                     btnCompartir.type = 'button';
-                    btnCompartir.className = 'btn btn-ghost';
-                    btnCompartir.style.cssText = 'min-height: 30px; padding: 4px 9px; font-size: 12px; width: auto;';
-                    btnCompartir.textContent = '🔗';
+                    btnCompartir.className = 'btn-social btn-share';
+                    btnCompartir.textContent = '🔗 Compartir';
                     btnCompartir.title = 'Compartir reporte';
                     btnCompartir.onclick = () => compartirReporte(item.id, item.tipo, item.colonia, item.alcaldia);
 
                     const btnMapa = document.createElement('button');
                     btnMapa.type = 'button';
-                    btnMapa.className = 'btn btn-ghost';
-                    btnMapa.style.cssText = 'min-height: 30px; padding: 4px 10px; font-size: 12px; width: auto;';
-                    btnMapa.textContent = '📍 Ver en el mapa';
+                    btnMapa.className = 'btn-social btn-map-jump';
+                    btnMapa.textContent = '📍 Mapa';
+                    btnMapa.title = 'Ver este reporte en el mapa';
                     btnMapa.onclick = () => irAReporteEnMapa(item.id, item.lat, item.lng, item.tipo);
 
                     acciones.appendChild(btnLike);
@@ -1235,6 +1246,70 @@
                 }
                 window.history.replaceState({}, '', '/');
             }
+        })();
+
+        // --- VISOR FLOTANTE DE FOTOS (LIGHTBOX CON FLECHAS Y SWIPE) ---
+        let lightboxFotos = [];
+        let lightboxIndice = 0;
+        let touchInicioX = 0;
+
+        function actualizarVistaLightbox() {
+            const imgEl = document.getElementById('lightboxImg');
+            const contadorEl = document.getElementById('lightboxContador');
+            const btnPrev = document.getElementById('lightboxPrev');
+            const btnNext = document.getElementById('lightboxNext');
+
+            imgEl.src = lightboxFotos[lightboxIndice] || '';
+            const total = lightboxFotos.length;
+            contadorEl.textContent = `${lightboxIndice + 1} / ${total}`;
+
+            const mostrarNav = total > 1;
+            btnPrev.style.display = mostrarNav ? 'flex' : 'none';
+            btnNext.style.display = mostrarNav ? 'flex' : 'none';
+            contadorEl.style.display = mostrarNav ? 'inline-block' : 'none';
+        }
+
+        function abrirLightbox(listaUrls, indiceInicial = 0) {
+            if (!Array.isArray(listaUrls) || listaUrls.length === 0) return;
+            lightboxFotos = listaUrls;
+            lightboxIndice = Math.max(0, Math.min(indiceInicial, listaUrls.length - 1));
+            actualizarVistaLightbox();
+            document.getElementById('lightboxEvidencia').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function cerrarLightbox() {
+            document.getElementById('lightboxEvidencia').classList.add('hidden');
+            document.getElementById('lightboxImg').src = '';
+            document.body.style.overflow = '';
+        }
+
+        function navegarLightbox(delta) {
+            if (lightboxFotos.length <= 1) return;
+            lightboxIndice = (lightboxIndice + delta + lightboxFotos.length) % lightboxFotos.length;
+            actualizarVistaLightbox();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const modal = document.getElementById('lightboxEvidencia');
+            if (!modal || modal.classList.contains('hidden')) return;
+            if (e.key === 'Escape') cerrarLightbox();
+            else if (e.key === 'ArrowRight') navegarLightbox(1);
+            else if (e.key === 'ArrowLeft') navegarLightbox(-1);
+        });
+
+        (function inicializarSwipeLightbox() {
+            const overlay = document.getElementById('lightboxEvidencia');
+            if (!overlay) return;
+            overlay.addEventListener('touchstart', (e) => {
+                touchInicioX = e.changedTouches[0].screenX;
+            }, { passive: true });
+            overlay.addEventListener('touchend', (e) => {
+                const diffX = e.changedTouches[0].screenX - touchInicioX;
+                if (Math.abs(diffX) > 45) {
+                    navegarLightbox(diffX < 0 ? 1 : -1);
+                }
+            }, { passive: true });
         })();
 
         if ('serviceWorker' in navigator) {
