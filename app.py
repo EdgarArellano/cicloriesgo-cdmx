@@ -409,6 +409,58 @@ def api_estadisticas_datos():
     ]
     dias_semana = [{'label': nombre, 'value': conteo_dias.get(num, 0)} for num, nombre in orden_dias]
 
+    # Tipos de accidente y gravedad
+    tipos_accidente = conn.execute(f'''
+        SELECT tipo_accidente, COUNT(*) as total
+        FROM siniestros_bici
+        {construir_where(["tipo_siniestro = 'Accidente'", "tipo_accidente IS NOT NULL", "tipo_accidente != ''"])}
+        GROUP BY tipo_accidente
+        ORDER BY total DESC
+    ''', params).fetchall()
+
+    gravedad_accidente = conn.execute(f'''
+        SELECT gravedad, COUNT(*) as total
+        FROM siniestros_bici
+        {construir_where(["tipo_siniestro = 'Accidente'", "gravedad IS NOT NULL", "gravedad != ''"])}
+        GROUP BY gravedad
+        ORDER BY total DESC
+    ''', params).fetchall()
+
+    # Matriz semanal Día x Hora
+    filas_matriz = conn.execute(f'''
+        SELECT strftime('%w', fecha_hora) as dia_num, strftime('%H', fecha_hora) as hora, COUNT(*) as total
+        FROM siniestros_bici
+        {construir_where(["fecha_hora IS NOT NULL", "length(fecha_hora) >= 13"])}
+        GROUP BY dia_num, hora
+    ''', params).fetchall()
+    matriz_dia_hora = [
+        {'dia': str(r['dia_num']), 'hora': int(r['hora']), 'total': r['total']}
+        for r in filas_matriz
+        if r['dia_num'] is not None and r['hora'] is not None
+    ]
+
+    # Rango de valor de bicicletas robadas y mediana
+    filas_valores = conn.execute(f'''
+        SELECT valor
+        FROM siniestros_bici
+        {construir_where(["tipo_siniestro = 'Robo'", "valor IS NOT NULL", "valor > 0"])}
+    ''', params).fetchall()
+    lista_valores = sorted([float(r['valor']) for r in filas_valores])
+
+    if lista_valores:
+        n = len(lista_valores)
+        mitad = n // 2
+        mediana_valor = lista_valores[mitad] if n % 2 == 1 else (lista_valores[mitad - 1] + lista_valores[mitad]) / 2.0
+    else:
+        mediana_valor = 0.0
+
+    rangos_valor = [
+        {'label': '< $5,000', 'value': sum(1 for v in lista_valores if v < 5000)},
+        {'label': '$5,000–$12,000', 'value': sum(1 for v in lista_valores if 5000 <= v < 12000)},
+        {'label': '$12,000–$25,000', 'value': sum(1 for v in lista_valores if 12000 <= v < 25000)},
+        {'label': '> $25,000', 'value': sum(1 for v in lista_valores if v >= 25000)}
+    ]
+
     kpis = conn.execute(f'''
         SELECT 
             COUNT(*) as total_reportes,

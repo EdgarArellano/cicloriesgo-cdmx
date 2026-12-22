@@ -75,7 +75,7 @@
             <div class="kpi-tile accent-navy">
                 <p class="kpi-label">Valor Promedio de Bici</p>
                 <p class="kpi-value" id="kpiPromedio">$0.00</p>
-                <span class="kpi-sub">Monto medio reportado</span>
+                <span class="kpi-sub" id="kpiMediana">Mediana en robos: $0.00</span>
             </div>
             <div class="kpi-tile accent-amber" id="cardVariacion">
                 <p class="kpi-label">Variación Último Mes</p>
@@ -120,6 +120,32 @@
                 <div class="chart-card">
                     <h3>Método de Aseguramiento</h3>
                     <canvas id="graficaAseguramiento"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Tipos de Accidente</h3>
+                    <canvas id="graficaTiposAccidente"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Gravedad de los Accidentes</h3>
+                    <canvas id="graficaGravedad"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>Rango de Valor de Bicicletas Robadas (MXN)</h3>
+                <p id="subtituloMedianaValor" style="margin: -8px 0 12px 0; font-size: 13px; color: var(--text-muted);"></p>
+                <canvas id="graficaRangosValor" height="80"></canvas>
+            </div>
+
+            <div class="chart-card">
+                <h3>Mapa de Calor: Día × Hora</h3>
+                <p style="margin: -8px 0 12px 0; font-size: 13px; color: var(--text-muted);">
+                    Concentración de siniestros por día de la semana y hora del día.
+                </p>
+                <div class="heatmap-scroll">
+                    <table id="tablaHeatmapDiaHora" class="heatmap-tabla"></table>
                 </div>
             </div>
         </section>
