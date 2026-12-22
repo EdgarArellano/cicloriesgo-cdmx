@@ -229,6 +229,9 @@
                     document.getElementById('kpiTotal').innerText = data.kpis.total_reportes.toLocaleString('es-MX');
                     document.getElementById('kpiPerdida').innerText = '$' + data.kpis.perdida_total.toLocaleString('es-MX');
                     document.getElementById('kpiPromedio').innerText = '$' + data.kpis.costo_promedio.toLocaleString('es-MX');
+                    const medianaVal = Number(data.kpis.mediana_valor || 0);
+                    document.getElementById('kpiMediana').innerText = `Mediana en robos: $${medianaVal.toLocaleString('es-MX')}`;
+                    document.getElementById('subtituloMedianaValor').innerText = `Mediana declarada en robos: $${medianaVal.toLocaleString('es-MX')} MXN`;
 
                     const varData = data.variacion_mensual || {};
                     const cardVar = document.getElementById('cardVariacion');
@@ -325,7 +328,7 @@
                             datasets: [{
                                 label: 'Incidentes',
                                 data: data.horas.map(d => d.value),
-                                backgroundColor: '#13294B',
+                                backgroundColor: '#0284C7',
                                 borderRadius: 6
                             }]
                         },
@@ -403,7 +406,135 @@
                         },
                         options: { cutout: '62%', plugins: { tooltip: tooltipConPorcentaje } }
                     });
+
+                    const tiposAcc = data.tipos_accidente || [];
+                    renderizarGrafica('graficaTiposAccidente', {
+                        type: 'bar',
+                        data: {
+                            labels: tiposAcc.map(d => d.label),
+                            datasets: [{
+                                label: 'Accidentes',
+                                data: tiposAcc.map(d => d.value),
+                                backgroundColor: '#0284C7',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            plugins: { legend: { display: false }, tooltip: tooltipConPorcentaje },
+                            scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                        }
+                    });
+
+                    const gravAcc = data.gravedad_accidente || [];
+                    const coloresGravedad = {
+                        'Leve': '#10B981',
+                        'Solo daños materiales': '#D97706',
+                        'Lesiones médicas': '#F97316',
+                        'Grave': '#E63946'
+                    };
+                    renderizarGrafica('graficaGravedad', {
+                        type: 'doughnut',
+                        data: {
+                            labels: etiquetarConPct(gravAcc),
+                            datasets: [{
+                                data: gravAcc.map(d => d.value),
+                                backgroundColor: gravAcc.map(d => coloresGravedad[d.label] || '#64748B')
+                            }]
+                        },
+                        options: { cutout: '62%', plugins: { tooltip: tooltipConPorcentaje } }
+                    });
+
+                    const rangos = data.rangos_valor || [];
+                    renderizarGrafica('graficaRangosValor', {
+                        type: 'bar',
+                        data: {
+                            labels: rangos.map(d => d.label),
+                            datasets: [{
+                                label: 'Bicis robadas',
+                                data: rangos.map(d => d.value),
+                                backgroundColor: '#E63946',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            plugins: { legend: { display: false }, tooltip: tooltipConPorcentaje },
+                            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                        }
+                    });
+
+                    renderizarHeatmapDiaHora(data.matriz_dia_hora || []);
                 });
+        }
+
+        function renderizarHeatmapDiaHora(matriz) {
+            const tabla = document.getElementById('tablaHeatmapDiaHora');
+            if (!tabla) return;
+            tabla.innerHTML = '';
+
+            const dias = [
+                { id: '1', nombre: 'Lun' },
+                { id: '2', nombre: 'Mar' },
+                { id: '3', nombre: 'Mié' },
+                { id: '4', nombre: 'Jue' },
+                { id: '5', nombre: 'Vie' },
+                { id: '6', nombre: 'Sáb' },
+                { id: '0', nombre: 'Dom' }
+            ];
+
+            const mapa = {};
+            let maxVal = 0;
+            matriz.forEach(item => {
+                const clave = `${item.dia}-${item.hora}`;
+                mapa[clave] = (mapa[clave] || 0) + item.total;
+                if (mapa[clave] > maxVal) maxVal = mapa[clave];
+            });
+
+            const thead = document.createElement('thead');
+            const trHead = document.createElement('tr');
+            const thVacio = document.createElement('th');
+            thVacio.className = 'heatmap-dia';
+            trHead.appendChild(thVacio);
+
+            for (let h = 0; h < 24; h++) {
+                const th = document.createElement('th');
+                th.textContent = String(h).padStart(2, '0');
+                trHead.appendChild(th);
+            }
+            thead.appendChild(trHead);
+            tabla.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            const esOscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+
+            dias.forEach(d => {
+                const tr = document.createElement('tr');
+                const thDia = document.createElement('th');
+                thDia.className = 'heatmap-dia';
+                thDia.textContent = d.nombre;
+                tr.appendChild(thDia);
+
+                for (let h = 0; h < 24; h++) {
+                    const val = mapa[`${d.id}-${h}`] || 0;
+                    const td = document.createElement('td');
+                    td.className = 'heatmap-celda';
+                    td.title = `${d.nombre} ${String(h).padStart(2, '0')}:00 — ${val} reporte(s)`;
+
+                    if (val === 0 || maxVal === 0) {
+                        td.style.backgroundColor = esOscuro ? '#1e293b' : '#f1f5f9';
+                        td.textContent = '';
+                    } else {
+                        const intensidad = val / maxVal;
+                        const alpha = (0.22 + intensidad * 0.78).toFixed(2);
+                        td.style.backgroundColor = `rgba(230, 57, 70, ${alpha})`;
+                        td.style.color = intensidad > 0.45 ? '#ffffff' : (esOscuro ? '#f8fafc' : '#7f1d1d');
+                        td.textContent = val;
+                    }
+                    tr.appendChild(td);
+                }
+                tbody.appendChild(tr);
+            });
+            tabla.appendChild(tbody);
         }
 
         function cargarIndiceRiesgo() {

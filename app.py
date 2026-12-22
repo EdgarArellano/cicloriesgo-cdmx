@@ -463,10 +463,15 @@ def api_estadisticas_datos():
         'alcaldias': [{'label': row['alcaldia'], 'value': row['total']} for row in alcaldias],
         'horas': [{'label': f"{row['hora']}:00", 'value': row['total']} for row in horas if row['hora']],
         'dias_semana': dias_semana,
+        'tipos_accidente': [{'label': row['tipo_accidente'], 'value': row['total']} for row in tipos_accidente],
+        'gravedad_accidente': [{'label': row['gravedad'], 'value': row['total']} for row in gravedad_accidente],
+        'matriz_dia_hora': matriz_dia_hora,
+        'rangos_valor': rangos_valor,
         'kpis': {
             'total_reportes': kpis['total_reportes'] or 0,
             'perdida_total': round(kpis['perdida_total'], 2) if kpis['perdida_total'] else 0,
-            'costo_promedio': round(kpis['costo_promedio'], 2) if kpis['costo_promedio'] else 0
+            'costo_promedio': round(kpis['costo_promedio'], 2) if kpis['costo_promedio'] else 0,
+            'mediana_valor': round(mediana_valor, 2)
         }
     })
 
