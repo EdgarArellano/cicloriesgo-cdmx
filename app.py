@@ -90,6 +90,13 @@ def get_db_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+def asegurar_columna_publicacion(conn):
+    try:
+        conn.execute('ALTER TABLE siniestros_bici ADD COLUMN fecha_publicacion TEXT')
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass
+
 def inicializar_tablas_sociales(conn):
     conn.execute('''
         CREATE TABLE IF NOT EXISTS likes_siniestros (
@@ -247,14 +254,17 @@ def reportar():
     gravedad = request.form.get('gravedad') if tipo_siniestro == 'Accidente' else None
     nombre_imagen = guardar_evidencias_multiples(request.files.getlist('evidencia'), max_fotos=3)
 
+    fecha_publicacion = time.strftime('%Y-%m-%d %H:%M')
+
     conn = get_db_connection()
+    asegurar_columna_publicacion(conn)
     conn.execute('''
         INSERT INTO siniestros_bici (
-            tipo_siniestro, latitud, longitud, modelo_bici, fecha_hora,
+            tipo_siniestro, latitud, longitud, modelo_bici, fecha_hora, fecha_publicacion,
             metodo_robo, tipo_candado, metodo_aseguramiento,
             tipo_accidente, gravedad, alcaldia, colonia, valor, comentarios, imagen_evidencia
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (tipo_siniestro, latitud, longitud, modelo_bici, fecha_hora, 
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (tipo_siniestro, latitud, longitud, modelo_bici, fecha_hora, fecha_publicacion,
           metodo_robo, tipo_candado, metodo_aseguramiento,
           tipo_accidente, gravedad, alcaldia, colonia, valor, comentarios, nombre_imagen))
     conn.commit() 
@@ -275,9 +285,10 @@ def reportar():
 @app.route('/api/siniestros')
 def api_siniestros():
     conn = get_db_connection()
+    asegurar_columna_publicacion(conn)
     inicializar_tablas_sociales(conn)
     siniestros = conn.execute('''
-        SELECT s.id, s.latitud, s.longitud, s.tipo_siniestro, s.modelo_bici, s.fecha_hora,
+        SELECT s.id, s.latitud, s.longitud, s.tipo_siniestro, s.modelo_bici, s.fecha_hora, s.fecha_publicacion,
                s.tipo_candado, s.metodo_aseguramiento, s.tipo_accidente, s.gravedad,
                s.alcaldia, s.colonia, s.valor, s.comentarios, s.imagen_evidencia,
                (SELECT COUNT(*) FROM likes_siniestros l WHERE l.siniestro_id = s.id) AS total_likes,
@@ -293,6 +304,7 @@ def api_siniestros():
         'tipo': row['tipo_siniestro'],
         'modelo': row['modelo_bici'],
         'fecha_hora': row['fecha_hora'],
+        'fecha_publicacion': row['fecha_publicacion'],
         'candado': row['tipo_candado'],
         'aseguramiento': row['metodo_aseguramiento'],
         'tipo_accidente': row['tipo_accidente'],
@@ -478,11 +490,12 @@ def api_estadisticas_datos():
 @app.route('/api/comentarios_recientes')
 def api_comentarios_recientes():
     conn = get_db_connection()
+    asegurar_columna_publicacion(conn)
     inicializar_tablas_sociales(conn)
     registros = conn.execute('''
         SELECT s.id, s.latitud, s.longitud, s.tipo_siniestro, s.alcaldia, s.colonia,
                s.modelo_bici, s.valor, s.tipo_candado, s.metodo_aseguramiento,
-               s.tipo_accidente, s.gravedad, s.fecha_hora, s.comentarios, s.imagen_evidencia,
+               s.tipo_accidente, s.gravedad, s.fecha_hora, s.fecha_publicacion, s.comentarios, s.imagen_evidencia,
                (SELECT COUNT(*) FROM likes_siniestros l WHERE l.siniestro_id = s.id) AS total_likes,
                (SELECT COUNT(*) FROM comentarios_hilo c WHERE c.siniestro_id = s.id) AS total_comentarios
         FROM siniestros_bici s
@@ -508,6 +521,7 @@ def api_comentarios_recientes():
             'tipo_accidente': row['tipo_accidente'],
             'gravedad': row['gravedad'],
             'fecha_hora': row['fecha_hora'],
+            'fecha_publicacion': row['fecha_publicacion'],
             'total_likes': row['total_likes'] or 0,
             'total_comentarios': row['total_comentarios'] or 0,
             'comentarios': row['comentarios'] or '',

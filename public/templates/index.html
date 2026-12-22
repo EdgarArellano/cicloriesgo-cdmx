@@ -381,12 +381,7 @@
             else if (item.tipo === 'Intento de robo') badge.classList.add('badge-intento');
             else badge.classList.add('badge-accidente');
 
-            const fechaTxt = document.createElement('span');
-            fechaTxt.style.cssText = 'font-size:12px; color:var(--text-muted);';
-            fechaTxt.textContent = formatearFechaCorta(item.fecha_hora, true);
-
             cabecera.appendChild(badge);
-            cabecera.appendChild(fechaTxt);
             cont.appendChild(cabecera);
 
             const addCampo = (etiqueta, valor) => {
@@ -402,6 +397,10 @@
 
             const zona = [item.colonia, item.alcaldia].filter(Boolean).join(', ');
             addCampo('Zona', zona);
+            addCampo('Ocurrió el', formatearFechaCorta(item.fecha_hora, true));
+            if (item.fecha_publicacion) {
+                addCampo('Publicado el', formatearFechaCorta(item.fecha_publicacion, true));
+            }
             addCampo('Bicicleta', item.modelo);
             if (item.valor) addCampo('Valor aprox.', '$' + Number(item.valor).toLocaleString('es-MX') + ' MXN');
 
@@ -720,7 +719,10 @@
 
             const zona = [d.colonia, d.alcaldia].filter(Boolean).join(', ');
             agregarLinea('Zona', zona);
-            agregarLinea('Fecha', formatearFechaCorta(d.fecha_hora, true));
+            agregarLinea('Ocurrió el', formatearFechaCorta(d.fecha_hora, true));
+            if (d.fecha_publicacion) {
+                agregarLinea('Publicado el', formatearFechaCorta(d.fecha_publicacion, true));
+            }
             agregarLinea('Bicicleta', d.modelo);
             if (d.valor) agregarLinea('Valor', '$' + Number(d.valor).toLocaleString('es-MX') + ' MXN');
 
@@ -1306,7 +1308,11 @@
                     meta.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;';
 
                     const infoTexto = document.createElement('span');
-                    infoTexto.textContent = `${item.modelo} · ${formatearFechaRelativa(item.fecha_hora)}`;
+                    const txtOcurrio = `Ocurrió: ${formatearFechaCorta(item.fecha_hora, false)}`;
+                    const txtPublicado = item.fecha_publicacion
+                        ? ` · Publicado: ${formatearFechaCorta(item.fecha_publicacion, false)}`
+                        : '';
+                    infoTexto.textContent = `${item.modelo} · ${txtOcurrio}${txtPublicado}`;
 
                     const acciones = document.createElement('div');
                     acciones.className = 'acciones-sociales';
