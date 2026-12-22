@@ -4,7 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#13294B">
-    <title>Cicloriesgo - Mapa Ciudadano de Prevención Ciclista</title>
+    <title>{{ og_title or 'Cicloriesgo - Mapa Ciudadano de Prevención Ciclista' }}</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ og_title or 'Cicloriesgo - Mapa Ciudadano de Prevención Ciclista' }}">
+    <meta property="og:description" content="{{ og_desc or 'Consulta y reporta robos y accidentes ciclistas en CDMX.' }}">
+    <meta property="og:image" content="{{ og_image or '/static/img/logo.png' }}">
+    {% if og_url %}<meta property="og:url" content="{{ og_url }}">{% endif %}
+    <meta name="twitter:card" content="summary_large_image">
 
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png">
@@ -233,6 +239,31 @@
             </div>
         </section>
     </main>
+
+    <div id="modalHilo" class="hidden" style="position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) cerrarModalHilo()">
+        <div class="card" style="width:100%; max-width:500px; max-height:85vh; display:flex; flex-direction:column; gap:12px; padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                    <h3 id="tituloModalHilo" style="margin:0; font-size:17px;">Comentarios del reporte</h3>
+                    <span id="subtituloModalHilo" style="font-size:12px; color:var(--text-muted);"></span>
+                </div>
+                <button type="button" class="btn btn-ghost" style="width:auto; min-height:32px; padding:4px 10px;" onclick="cerrarModalHilo()">✕</button>
+            </div>
+
+            <div id="listaHiloComentarios" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px; padding-right:4px; min-height:80px;"></div>
+
+            <div id="bannerRespuesta" class="hidden" style="font-size:12px; background:var(--bg-subtle); padding:6px 10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
+                <span id="textoRespuesta"></span>
+                <button type="button" style="border:none; background:none; cursor:pointer; font-weight:700; color:var(--text-muted);" onclick="cancelarRespuesta()">✕</button>
+            </div>
+
+            <form id="formComentarioHilo" onsubmit="enviarComentarioHilo(event)" style="display:flex; flex-direction:column; gap:8px;">
+                <input type="text" id="inputAliasHilo" placeholder="Tu nombre o alias (sin registro)" maxlength="32" required style="padding:8px 10px;">
+                <textarea id="inputMensajeHilo" rows="2" placeholder="Escribe un comentario o información útil..." maxlength="400" required style="padding:8px 10px;"></textarea>
+                <button type="submit" class="btn btn-primary" style="min-height:38px;">Publicar comentario</button>
+            </form>
+        </div>
+    </div>
 
     <nav class="mobile-tabbar">
         <a href="/" class="mobile-tab active"><span>🗺️</span>Mapa</a>
@@ -596,6 +627,39 @@
                 contenedor.appendChild(galeria);
             }
 
+            if (d.id) {
+                const barraSocial = document.createElement('div');
+                barraSocial.style.cssText = 'display:flex; gap:6px; margin-top:8px;';
+
+                const btnLike = document.createElement('button');
+                btnLike.type = 'button';
+                btnLike.className = 'btn btn-ghost btn-like';
+                btnLike.dataset.id = d.id;
+                btnLike.style.cssText = 'flex:1; min-height:30px; padding:4px 8px; font-size:12px;';
+                btnLike.textContent = `${yaDioLikeLocal(d.id) ? '❤️' : '🤍'} ${d.total_likes || 0}`;
+                btnLike.onclick = () => darLike(d.id, btnLike);
+
+                const btnHilo = document.createElement('button');
+                btnHilo.type = 'button';
+                btnHilo.className = 'btn btn-ghost btn-hilo';
+                btnHilo.dataset.id = d.id;
+                btnHilo.style.cssText = 'flex:1; min-height:30px; padding:4px 8px; font-size:12px;';
+                btnHilo.textContent = `💬 ${d.total_comentarios || 0}`;
+                btnHilo.onclick = () => abrirModalHilo(d.id, `${d.tipo} · ${d.colonia || d.alcaldia || 'CDMX'}`);
+
+                barraSocial.appendChild(btnLike);
+                barraSocial.appendChild(btnHilo);
+                contenedor.appendChild(barraSocial);
+
+                const btnCompartir = document.createElement('button');
+                btnCompartir.type = 'button';
+                btnCompartir.className = 'btn btn-ghost';
+                btnCompartir.style.cssText = 'margin-top:6px; min-height:32px; padding:4px 10px; font-size:12px; width:100%;';
+                btnCompartir.textContent = '🔗 Compartir reporte';
+                btnCompartir.onclick = () => compartirReporte(d.id, d.tipo, d.colonia, d.alcaldia);
+                contenedor.appendChild(btnCompartir);
+            }
+
             return contenedor;
         }
 
@@ -638,6 +702,218 @@
             } else if (lat && lng) {
                 map.setView([lat, lng], 17);
             }
+        }
+
+        function compartirReporte(id, tipo, colonia, alcaldia) {
+            if (!id) {
+                mostrarToast('Este reporte no tiene un enlace único disponible.', 'error');
+                return;
+            }
+            const url = `${window.location.origin}/reporte/${id}`;
+            const zona = [colonia, alcaldia].filter(Boolean).join(', ') || 'CDMX';
+            const texto = `${tipo} reportado en ${zona} — Cicloriesgo`;
+
+            if (navigator.share) {
+                navigator.share({ title: texto, text: texto, url: url }).catch(() => {});
+                return;
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url)
+                    .then(() => mostrarToast('Enlace del reporte copiado. ¡Listo para pegar en redes!', 'success'))
+                    .catch(() => prompt('Copia este enlace para compartir:', url));
+            } else {
+                prompt('Copia este enlace para compartir:', url);
+            }
+        }
+
+        function obtenerClientId() {
+            let cid = localStorage.getItem('cicloriesgo_client_id');
+            if (!cid) {
+                cid = (window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID()
+                    : 'cid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+                localStorage.setItem('cicloriesgo_client_id', cid);
+            }
+            return cid;
+        }
+
+        function obtenerLikesLocales() {
+            try { return JSON.parse(localStorage.getItem('cicloriesgo_likes') || '[]'); }
+            catch { return []; }
+        }
+
+        function guardarLikeLocal(id, liked) {
+            const set = new Set(obtenerLikesLocales());
+            liked ? set.add(Number(id)) : set.delete(Number(id));
+            localStorage.setItem('cicloriesgo_likes', JSON.stringify([...set]));
+        }
+
+        function yaDioLikeLocal(id) {
+            return obtenerLikesLocales().includes(Number(id));
+        }
+
+        function darLike(id, btn) {
+            if (!id) return;
+            btn.disabled = true;
+            fetch(`/api/reportes/${id}/like`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ client_id: obtenerClientId() })
+            })
+            .then(r => r.json())
+            .then(res => {
+                btn.disabled = false;
+                if (!res.ok) {
+                    mostrarToast(res.error || 'No se pudo registrar el like.', 'error');
+                    return;
+                }
+                guardarLikeLocal(id, res.liked);
+                document.querySelectorAll(`.btn-like[data-id="${id}"]`).forEach(el => {
+                    el.textContent = `${res.liked ? '❤️' : '🤍'} ${res.total_likes}`;
+                });
+                const rep = siniestrosCache.find(s => Number(s.id) === Number(id));
+                if (rep) rep.total_likes = res.total_likes;
+            })
+            .catch(() => {
+                btn.disabled = false;
+                mostrarToast('Error de conexión al dar like.', 'error');
+            });
+        }
+
+        let hiloActualId = null;
+        let respuestaParentId = null;
+
+        function abrirModalHilo(id, titulo) {
+            hiloActualId = id;
+            respuestaParentId = null;
+            document.getElementById('tituloModalHilo').textContent = 'Comentarios del reporte';
+            document.getElementById('subtituloModalHilo').textContent = titulo || '';
+            document.getElementById('inputAliasHilo').value = localStorage.getItem('cicloriesgo_alias') || '';
+            document.getElementById('inputMensajeHilo').value = '';
+            cancelarRespuesta();
+            document.getElementById('modalHilo').classList.remove('hidden');
+            cargarHiloComentarios(id);
+        }
+
+        function cerrarModalHilo() {
+            document.getElementById('modalHilo').classList.add('hidden');
+            hiloActualId = null;
+        }
+
+        function iniciarRespuesta(parentId, aliasPadre) {
+            respuestaParentId = parentId;
+            document.getElementById('textoRespuesta').textContent = `Respondiendo a @${aliasPadre}`;
+            document.getElementById('bannerRespuesta').classList.remove('hidden');
+            document.getElementById('inputMensajeHilo').focus();
+        }
+
+        function cancelarRespuesta() {
+            respuestaParentId = null;
+            document.getElementById('bannerRespuesta').classList.add('hidden');
+        }
+
+        function cargarHiloComentarios(id) {
+            const lista = document.getElementById('listaHiloComentarios');
+            lista.innerHTML = '<p style="font-size:13px; color:var(--text-muted);">Cargando comentarios...</p>';
+
+            fetch(`/api/reportes/${id}/comentarios`)
+                .then(r => r.json())
+                .then(comentarios => {
+                    lista.innerHTML = '';
+                    if (!comentarios.length) {
+                        lista.innerHTML = '<p style="font-size:13px; color:var(--text-muted); margin:0;">Aún no hay comentarios. ¡Sé el primero en aportar información!</p>';
+                        return;
+                    }
+
+                    const raices = comentarios.filter(c => !c.parent_id);
+                    const hijosPorPadre = {};
+                    comentarios.filter(c => c.parent_id).forEach(h => {
+                        if (!hijosPorPadre[h.parent_id]) hijosPorPadre[h.parent_id] = [];
+                        hijosPorPadre[h.parent_id].push(h);
+                    });
+
+                    const crearNodo = (c, esRespuesta = false) => {
+                        const div = document.createElement('div');
+                        div.style.cssText = `padding:9px 11px; border-radius:8px; border:1px solid var(--border-color, #e2e8f0); ${esRespuesta ? 'margin-left:20px; border-left:3px solid var(--brand-navy, #13294B);' : ''}`;
+
+                        const cab = document.createElement('div');
+                        cab.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; font-size:12px;';
+
+                        const autor = document.createElement('strong');
+                        autor.textContent = `@${c.alias}`;
+
+                        const fecha = document.createElement('span');
+                        fecha.style.color = 'var(--text-muted)';
+                        fecha.textContent = c.fecha ? c.fecha.slice(0, 16) : '';
+
+                        cab.appendChild(autor);
+                        cab.appendChild(fecha);
+
+                        const texto = document.createElement('p');
+                        texto.style.cssText = 'margin:0 0 6px 0; font-size:13px; line-height:1.4; white-space:pre-wrap;';
+                        texto.textContent = c.mensaje;
+
+                        div.appendChild(cab);
+                        div.appendChild(texto);
+
+                        if (!esRespuesta) {
+                            const btnResp = document.createElement('button');
+                            btnResp.type = 'button';
+                            btnResp.style.cssText = 'border:none; background:none; padding:0; font-size:12px; color:#0284c7; cursor:pointer; font-weight:600;';
+                            btnResp.textContent = 'Responder';
+                            btnResp.onclick = () => iniciarRespuesta(c.id, c.alias);
+                            div.appendChild(btnResp);
+                        }
+
+                        return div;
+                    };
+
+                    raices.forEach(r => {
+                        lista.appendChild(crearNodo(r, false));
+                        (hijosPorPadre[r.id] || []).forEach(h => lista.appendChild(crearNodo(h, true)));
+                    });
+                })
+                .catch(() => {
+                    lista.innerHTML = '<p style="font-size:13px; color:#991b1b;">No se pudieron cargar los comentarios.</p>';
+                });
+        }
+
+        function enviarComentarioHilo(e) {
+            e.preventDefault();
+            if (!hiloActualId) return;
+
+            const alias = document.getElementById('inputAliasHilo').value.trim();
+            const mensaje = document.getElementById('inputMensajeHilo').value.trim();
+            if (alias.length < 2 || mensaje.length < 2) {
+                mostrarToast('Escribe un alias y un comentario válidos.', 'error');
+                return;
+            }
+
+            localStorage.setItem('cicloriesgo_alias', alias);
+
+            fetch(`/api/reportes/${hiloActualId}/comentarios`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ alias, mensaje, parent_id: respuestaParentId })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (!res.ok) {
+                    mostrarToast(res.error || 'No se pudo publicar el comentario.', 'error');
+                    return;
+                }
+                document.getElementById('inputMensajeHilo').value = '';
+                cancelarRespuesta();
+                cargarHiloComentarios(hiloActualId);
+
+                document.querySelectorAll(`.btn-hilo[data-id="${hiloActualId}"]`).forEach(el => {
+                    el.textContent = `💬 ${res.total_comentarios}`;
+                });
+                const rep = siniestrosCache.find(s => Number(s.id) === Number(hiloActualId));
+                if (rep) rep.total_comentarios = res.total_comentarios;
+            })
+            .catch(() => mostrarToast('Error de conexión al publicar.', 'error'));
         }
 
         function alternarCapa(nombre, btn) {
@@ -767,6 +1043,14 @@
 
                 actualizarPinesVisibles();
                 capaPines.addTo(map);
+
+                const idDestacado = {{ reporte_destacado_id | default('null') }};
+                if (idDestacado) {
+                    const rep = data.find(item => item.id === idDestacado);
+                    if (rep) {
+                        setTimeout(() => irAReporteEnMapa(rep.id, rep.lat, rep.lng, rep.tipo), 300);
+                    }
+                }
             })
             .catch(() => mostrarToast('No se pudieron cargar los reportes del mapa.', 'error'));
 
@@ -884,6 +1168,33 @@
                     const infoTexto = document.createElement('span');
                     infoTexto.textContent = `${item.modelo} · ${formatearFechaRelativa(item.fecha_hora)}`;
 
+                    const acciones = document.createElement('div');
+                    acciones.style.cssText = 'display: flex; align-items: center; gap: 6px; flex-wrap: wrap;';
+
+                    const btnLike = document.createElement('button');
+                    btnLike.type = 'button';
+                    btnLike.className = 'btn btn-ghost btn-like';
+                    btnLike.dataset.id = item.id;
+                    btnLike.style.cssText = 'min-height: 30px; padding: 4px 9px; font-size: 12px; width: auto;';
+                    btnLike.textContent = `${yaDioLikeLocal(item.id) ? '❤️' : '🤍'} ${item.total_likes || 0}`;
+                    btnLike.onclick = () => darLike(item.id, btnLike);
+
+                    const btnHilo = document.createElement('button');
+                    btnHilo.type = 'button';
+                    btnHilo.className = 'btn btn-ghost btn-hilo';
+                    btnHilo.dataset.id = item.id;
+                    btnHilo.style.cssText = 'min-height: 30px; padding: 4px 9px; font-size: 12px; width: auto;';
+                    btnHilo.textContent = `💬 ${item.total_comentarios || 0}`;
+                    btnHilo.onclick = () => abrirModalHilo(item.id, `${item.tipo} · ${item.colonia || item.alcaldia || 'CDMX'}`);
+
+                    const btnCompartir = document.createElement('button');
+                    btnCompartir.type = 'button';
+                    btnCompartir.className = 'btn btn-ghost';
+                    btnCompartir.style.cssText = 'min-height: 30px; padding: 4px 9px; font-size: 12px; width: auto;';
+                    btnCompartir.textContent = '🔗';
+                    btnCompartir.title = 'Compartir reporte';
+                    btnCompartir.onclick = () => compartirReporte(item.id, item.tipo, item.colonia, item.alcaldia);
+
                     const btnMapa = document.createElement('button');
                     btnMapa.type = 'button';
                     btnMapa.className = 'btn btn-ghost';
@@ -891,8 +1202,13 @@
                     btnMapa.textContent = '📍 Ver en el mapa';
                     btnMapa.onclick = () => irAReporteEnMapa(item.id, item.lat, item.lng, item.tipo);
 
+                    acciones.appendChild(btnLike);
+                    acciones.appendChild(btnHilo);
+                    acciones.appendChild(btnCompartir);
+                    acciones.appendChild(btnMapa);
+
                     meta.appendChild(infoTexto);
-                    meta.appendChild(btnMapa);
+                    meta.appendChild(acciones);
                     card.appendChild(meta);
 
                     contenedor.appendChild(card);

@@ -90,6 +90,27 @@ def get_db_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+def inicializar_tablas_sociales(conn):
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS likes_siniestros (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            siniestro_id INTEGER NOT NULL,
+            client_id TEXT NOT NULL,
+            fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(siniestro_id, client_id)
+        )
+    ''')
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS comentarios_hilo (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            siniestro_id INTEGER NOT NULL,
+            parent_id INTEGER,
+            alias TEXT NOT NULL,
+            mensaje TEXT NOT NULL,
+            fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
 def es_spam_o_limite(ip_cliente, form_ts):
     if request.form.get('website_url', '').strip() != '':
         return True
@@ -133,6 +154,38 @@ def es_spam_o_limite(ip_cliente, form_ts):
 @app.route('/')
 def index():
     return render_template('index.html', form_ts=int(time.time()))
+
+@app.route('/reporte/<int:reporte_id>')
+def ver_reporte_compartido(reporte_id):
+    conn = get_db_connection()
+    row = conn.execute('''
+        SELECT id, latitud, longitud, tipo_siniestro, modelo_bici,
+               alcaldia, colonia, comentarios, imagen_evidencia
+        FROM siniestros_bici
+        WHERE id = ?
+    ''', (reporte_id,)).fetchone()
+    conn.close()
+
+    if not row:
+        return redirect(url_for('index'))
+
+    zona = ", ".join([z for z in [row['colonia'], row['alcaldia']] if z]).strip() or "CDMX"
+    og_title = f"{row['tipo_siniestro']} en {zona} · Cicloriesgo"
+    og_desc = (row['comentarios'] or f"Reporte ciclista ({row['modelo_bici']}) en {zona}.").strip()[:180]
+    urls_imgs = obtener_urls_imagenes(row['imagen_evidencia'])
+    base_url = request.host_url.rstrip('/')
+    og_image = f"{base_url}{urls_imgs[0]}" if urls_imgs else f"{base_url}/static/img/logo.png"
+    og_url = f"{base_url}/reporte/{reporte_id}"
+
+    return render_template(
+        'index.html',
+        form_ts=int(time.time()),
+        reporte_destacado_id=row['id'],
+        og_title=og_title,
+        og_desc=og_desc,
+        og_image=og_image,
+        og_url=og_url
+    )
 
 @app.route('/sw.js')
 def service_worker():
@@ -218,11 +271,14 @@ def reportar():
 @app.route('/api/siniestros')
 def api_siniestros():
     conn = get_db_connection()
+    inicializar_tablas_sociales(conn)
     siniestros = conn.execute('''
-        SELECT id, latitud, longitud, tipo_siniestro, modelo_bici, fecha_hora,
-               tipo_candado, metodo_aseguramiento, tipo_accidente, gravedad,
-               alcaldia, colonia, valor, comentarios, imagen_evidencia
-        FROM siniestros_bici
+        SELECT s.id, s.latitud, s.longitud, s.tipo_siniestro, s.modelo_bici, s.fecha_hora,
+               s.tipo_candado, s.metodo_aseguramiento, s.tipo_accidente, s.gravedad,
+               s.alcaldia, s.colonia, s.valor, s.comentarios, s.imagen_evidencia,
+               (SELECT COUNT(*) FROM likes_siniestros l WHERE l.siniestro_id = s.id) AS total_likes,
+               (SELECT COUNT(*) FROM comentarios_hilo c WHERE c.siniestro_id = s.id) AS total_comentarios
+        FROM siniestros_bici s
     ''').fetchall()
     conn.close()
     
@@ -240,6 +296,8 @@ def api_siniestros():
         'alcaldia': row['alcaldia'],
         'colonia': row['colonia'],
         'valor': row['valor'],
+        'total_likes': row['total_likes'] or 0,
+        'total_comentarios': row['total_comentarios'] or 0,
         'comentarios': row['comentarios'],
         'imagen': obtener_urls_imagenes(row['imagen_evidencia'])[0] if obtener_urls_imagenes(row['imagen_evidencia']) else None,
         'imagenes': obtener_urls_imagenes(row['imagen_evidencia'])
@@ -397,12 +455,16 @@ def api_estadisticas_datos():
 @app.route('/api/comentarios_recientes')
 def api_comentarios_recientes():
     conn = get_db_connection()
+    inicializar_tablas_sociales(conn)
     registros = conn.execute('''
-        SELECT id, latitud, longitud, tipo_siniestro, alcaldia, colonia, modelo_bici, fecha_hora, comentarios, imagen_evidencia
-        FROM siniestros_bici
-        WHERE (comentarios IS NOT NULL AND TRIM(comentarios) != '')
-           OR (imagen_evidencia IS NOT NULL AND TRIM(imagen_evidencia) != '')
-        ORDER BY id DESC
+        SELECT s.id, s.latitud, s.longitud, s.tipo_siniestro, s.alcaldia, s.colonia,
+               s.modelo_bici, s.fecha_hora, s.comentarios, s.imagen_evidencia,
+               (SELECT COUNT(*) FROM likes_siniestros l WHERE l.siniestro_id = s.id) AS total_likes,
+               (SELECT COUNT(*) FROM comentarios_hilo c WHERE c.siniestro_id = s.id) AS total_comentarios
+        FROM siniestros_bici s
+        WHERE (s.comentarios IS NOT NULL AND TRIM(s.comentarios) != '')
+           OR (s.imagen_evidencia IS NOT NULL AND TRIM(s.imagen_evidencia) != '')
+        ORDER BY s.id DESC
         LIMIT 12
     ''').fetchall()
     conn.close()
@@ -417,6 +479,8 @@ def api_comentarios_recientes():
             'colonia': row['colonia'] or 'Zona reportada',
             'modelo': row['modelo_bici'],
             'fecha_hora': row['fecha_hora'],
+            'total_likes': row['total_likes'] or 0,
+            'total_comentarios': row['total_comentarios'] or 0,
             'comentarios': row['comentarios'] or '',
             'imagen': obtener_urls_imagenes(row['imagen_evidencia'])[0] if obtener_urls_imagenes(row['imagen_evidencia']) else None,
             'imagenes': obtener_urls_imagenes(row['imagen_evidencia'])
@@ -710,6 +774,111 @@ def api_indice_riesgo():
         'alcaldias': ranking_alcaldias,
         'colonias': ranking_colonias[:15]
     })
+
+# --- MÓDULO SOCIAL SIN LOGIN (LIKES E HILOS DE COMENTARIOS) ---
+
+@app.route('/api/reportes/<int:siniestro_id>/like', methods=['POST'])
+def toggle_like_reporte(siniestro_id):
+    datos = request.get_json(silent=True) or {}
+    client_id = str(datos.get('client_id', '')).strip()[:80]
+    if not client_id:
+        return jsonify({'ok': False, 'error': 'Identificador de navegador faltante.'}), 400
+
+    conn = get_db_connection()
+    inicializar_tablas_sociales(conn)
+
+    existe_reporte = conn.execute('SELECT 1 FROM siniestros_bici WHERE id = ?', (siniestro_id,)).fetchone()
+    if not existe_reporte:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'Reporte no encontrado.'}), 404
+
+    ya_dio_like = conn.execute(
+        'SELECT 1 FROM likes_siniestros WHERE siniestro_id = ? AND client_id = ?',
+        (siniestro_id, client_id)
+    ).fetchone()
+
+    if ya_dio_like:
+        conn.execute(
+            'DELETE FROM likes_siniestros WHERE siniestro_id = ? AND client_id = ?',
+            (siniestro_id, client_id)
+        )
+        liked = False
+    else:
+        conn.execute(
+            'INSERT INTO likes_siniestros (siniestro_id, client_id) VALUES (?, ?)',
+            (siniestro_id, client_id)
+        )
+        liked = True
+
+    conn.commit()
+    total = conn.execute(
+        'SELECT COUNT(*) FROM likes_siniestros WHERE siniestro_id = ?',
+        (siniestro_id,)
+    ).fetchone()[0]
+    conn.close()
+
+    return jsonify({'ok': True, 'liked': liked, 'total_likes': total})
+
+@app.route('/api/reportes/<int:siniestro_id>/comentarios', methods=['GET'])
+def obtener_hilo_comentarios(siniestro_id):
+    conn = get_db_connection()
+    inicializar_tablas_sociales(conn)
+    filas = conn.execute('''
+        SELECT id, siniestro_id, parent_id, alias, mensaje, fecha
+        FROM comentarios_hilo
+        WHERE siniestro_id = ?
+        ORDER BY id ASC
+    ''', (siniestro_id,)).fetchall()
+    conn.close()
+
+    return jsonify([
+        {
+            'id': r['id'],
+            'parent_id': r['parent_id'],
+            'alias': r['alias'],
+            'mensaje': r['mensaje'],
+            'fecha': r['fecha']
+        }
+        for r in filas
+    ])
+
+@app.route('/api/reportes/<int:siniestro_id>/comentarios', methods=['POST'])
+def agregar_comentario_hilo(siniestro_id):
+    datos = request.get_json(silent=True) or {}
+    alias = str(datos.get('alias', '')).strip()[:32]
+    mensaje = str(datos.get('mensaje', '')).strip()[:400]
+    parent_id = datos.get('parent_id')
+
+    if len(alias) < 2:
+        return jsonify({'ok': False, 'error': 'Escribe un nombre de usuario (mín. 2 caracteres).'}), 400
+    if len(mensaje) < 2:
+        return jsonify({'ok': False, 'error': 'Escribe un comentario válido.'}), 400
+
+    try:
+        parent_id = int(parent_id) if parent_id is not None and str(parent_id).strip() != '' else None
+    except (ValueError, TypeError):
+        parent_id = None
+
+    conn = get_db_connection()
+    inicializar_tablas_sociales(conn)
+
+    existe_reporte = conn.execute('SELECT 1 FROM siniestros_bici WHERE id = ?', (siniestro_id,)).fetchone()
+    if not existe_reporte:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'Reporte no encontrado.'}), 404
+
+    cur = conn.execute(
+        'INSERT INTO comentarios_hilo (siniestro_id, parent_id, alias, mensaje) VALUES (?, ?, ?, ?)',
+        (siniestro_id, parent_id, alias, mensaje)
+    )
+    conn.commit()
+    total = conn.execute(
+        'SELECT COUNT(*) FROM comentarios_hilo WHERE siniestro_id = ?',
+        (siniestro_id,)
+    ).fetchone()[0]
+    conn.close()
+
+    return jsonify({'ok': True, 'id': cur.lastrowid, 'total_comentarios': total})
 
 if __name__ == '__main__':
     app.run()
